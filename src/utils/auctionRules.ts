@@ -1,0 +1,116 @@
+import type { Bid, CaptainPick, Sale } from '../stores/auctionStore.ts'
+import type { Player, PlayerSet, Team, TournamentSettings } from '../types/tournament.ts'
+import { shuffle } from './random.ts'
+import { resolveBasePrice } from './setupReadiness.ts'
+
+export interface TeamStanding {
+  team: Team
+  captain: Player | undefined
+  purchases: Sale[]
+  spent: number
+  remaining: number
+  // Captain plus purchases.
+  squadSize: number
+  full: boolean
+  // Purchases still needed to reach the minimum squad.
+  neededForMinimum: number
+}
+
+export function teamStandings(
+  teams: Team[],
+  picks: CaptainPick[],
+  sales: Sale[],
+  players: Player[],
+  settings: TournamentSettings,
+): TeamStanding[] {
+  const playerById = new Map(players.map((player) => [player.id, player]))
+  return teams.map((team) => {
+    const purchases = sales.filter((sale) => sale.teamId === team.id)
+    const spent = purchases.reduce((sum, sale) => sum + sale.price, 0)
+    const captainId = picks.find((pick) => pick.teamId === team.id)?.playerId
+    const squadSize = (captainId ? 1 : 0) + purchases.length
+    return {
+      team,
+      captain: captainId ? playerById.get(captainId) : undefined,
+      purchases,
+      spent,
+      remaining: settings.budgetPerTeam - spent,
+      squadSize,
+      full: squadSize >= settings.maxSquadSize,
+      neededForMinimum: Math.max(0, settings.minSquadSize - squadSize),
+    }
+  })
+}
+
+// Reserve budget (plan Q2): after this purchase a team must still afford its remaining
+// minimum buys at the cheapest base price left in the pool.
+export function maxBid(standing: TeamStanding, reservePrice: number): number {
+  const stillNeeded = Math.max(0, standing.neededForMinimum - 1)
+  return standing.remaining - stillNeeded * reservePrice
+}
+
+// Fair share: a team that has reached its minimum squad may only keep buying while enough
+// players remain for every other team to reach theirs.
+export function blocksOthers(
+  standing: TeamStanding,
+  standings: TeamStanding[],
+  playersLeftAfterThis: number,
+): boolean {
+  if (standing.neededForMinimum > 0) return false
+  const othersNeed = standings
+    .filter((other) => other.team.id !== standing.team.id)
+    .reduce((sum, other) => sum + other.neededForMinimum, 0)
+  return playersLeftAfterThis < othersNeed
+}
+
+export function lowestBasePrice(
+  playerIds: string[],
+  players: Player[],
+  sets: PlayerSet[],
+  settings: TournamentSettings,
+): number {
+  const playerById = new Map(players.map((player) => [player.id, player]))
+  const prices = playerIds
+    .map((id) => playerById.get(id))
+    .filter((player): player is Player => player !== undefined)
+    .map((player) => resolveBasePrice(player, settings, sets).price)
+  return prices.length > 0 ? Math.min(...prices) : 0
+}
+
+export function nextBidAmount(bids: Bid[], basePrice: number, step: number): number {
+  const highest = bids.at(-1)
+  return highest ? highest.amount + step : basePrice
+}
+
+// Why a team cannot bid this amount right now, or null when the bid is allowed (plan R4.4).
+export function bidProblem(
+  standing: TeamStanding,
+  amount: number,
+  bids: Bid[],
+  basePrice: number,
+  cap: number,
+  reservedForOthers = false,
+): string | null {
+  const highest = bids.at(-1)
+  if (standing.full) return 'Squad full'
+  if (highest?.teamId === standing.team.id) return 'Leading'
+  if (reservedForOthers) return 'Others need players'
+  if (!Number.isInteger(amount) || amount < 1) return 'Enter a whole number'
+  if (!highest && amount < basePrice) return `Opens at ${basePrice}`
+  if (highest && amount <= highest.amount) return `Must beat ${highest.amount}`
+  if (amount > cap) return cap < (highest ? highest.amount + 1 : basePrice) ? 'Out of budget' : `Max ${cap}`
+  return null
+}
+
+// Set by set in the order of the Sets tab, random within each set (plan Q7).
+export function buildRoundOrder(playerIds: string[], players: Player[], sets: PlayerSet[]): string[] {
+  const playerById = new Map(players.map((player) => [player.id, player]))
+  const known = new Set(sets.map((item) => item.id))
+  const bySet = sets.map((item) =>
+    shuffle(playerIds.filter((id) => playerById.get(id)?.setId === item.id)),
+  )
+  const withoutSet = shuffle(
+    playerIds.filter((id) => !known.has(playerById.get(id)?.setId ?? '')),
+  )
+  return [...bySet.flat(), ...withoutSet]
+}

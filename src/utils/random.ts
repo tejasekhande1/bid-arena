@@ -9,3 +9,13 @@ export function randomIndex(n: number): number {
   } while (buffer[0] >= limit)
   return buffer[0] % n
 }
+
+// Fisher-Yates shuffle on a copy, using the same unbiased generator.
+export function shuffle<T>(items: T[]): T[] {
+  const result = [...items]
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = randomIndex(i + 1)
+    ;[result[i], result[j]] = [result[j], result[i]]
+  }
+  return result
+}

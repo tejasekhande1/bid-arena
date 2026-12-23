@@ -90,6 +90,7 @@ All values are editable in Settings. None are hard-coded.
 - **R4.5** The player is assigned and the amount deducted only when the auctioneer confirms the sale.
 - **R4.6** Support Sold, Unsold, skip to next player, a second round for unsold players, and undo last action.
 - **R4.7** Keep a timestamped activity and bidding history.
+- **R4.8** *Built:* the auction screen shows the player on the block as a trading card with the current bid, leading team and bid history; each team row shows purse, squad, its highest allowed bid and a bid button. Keys: 1 to 9 bid for that team, S sold, U unsold, N skip, Ctrl+Z undo. A sale shows a full-screen SOLD moment. Round 1 ends with a choice of Start round 2 or Finish; the auction ends with a squad summary.
 
 ### 3.5 Team squads and results
 
@@ -112,7 +113,8 @@ All values are editable in Settings. None are hard-coded.
 | Sale confirmation | No budget deduction or player assignment until the auctioneer confirms. |
 | Unsold players | Unsold players stay available for a later round. |
 | Undo | The last action can be reversed, including budget and squad changes. |
-| Reserve budget | Optional in the source plan: a team cannot spend so much that it cannot fill its remaining slots. See Q2. |
+| Reserve budget | Built, always on: a team's highest bid leaves enough to make its remaining minimum buys at the cheapest base price left in the pool. See Q2. |
+| Fair share | Built, added during the build: a team that has reached its minimum squad may only keep buying while enough players remain for every other team to reach theirs. Without it, a test run ended 8 / 8 / 8 / 3. |
 
 ## 5. Technical architecture
 
@@ -207,7 +209,7 @@ Each team must buy at least 5 players (squad of 6 with the captain), so 4 teams 
 
 **Q2. Should the reserve-budget rule be mandatory?**
 Without it, a team can spend 980 points on two players and be unable to make its other three minimum buys. The maximum bid for a team is: remaining budget minus (minimum buys still needed after this purchase × base price). Buys beyond the minimum squad need no reserve. Because base prices differ per player, the reserve uses the lowest base price among players still in the pool. If that is 50, a team's first purchase is capped at 1,000 − 4 × 50 = **800 points**.
-*Proposed default:* mandatory, always on.
+*Built:* mandatory, always on.
 
 **Q3. What happens when only one team can still bid?**
 Once three teams reach the maximum squad of 8, the remaining players have a single possible buyer and there is no contest.
@@ -218,14 +220,14 @@ The source plan does not say.
 *Proposed default:* captains are free; every team starts the auction with the full 1,000 points.
 
 **Q5. Can the current highest bidder raise its own bid?**
-*Proposed default:* no. The leading team's bid button is disabled.
+*Built:* no. The leading team's bid button shows Leading and is disabled.
 
 **Q6. Is the iconic-player count tied to the team count?**
 R1.2 makes it configurable, but R2.4 and R3.3 require exactly one captain per team.
 *Proposed default:* iconic-player count always equals team count and is not edited separately.
 
 **Q7. In what order are players put up for auction?**
-*Proposed default:* set by set, in the order on the Sets tab. Within a set, random order, shuffled once when that set starts and saved. The auctioneer can still pick a specific player manually.
+*Built:* set by set, in the order on the Sets tab, random within each set (shuffled with the same unbiased generator when the round starts, and saved). The auctioneer can bring any upcoming player forward from Up next, or skip the current one to the end.
 
 **Q8. How are player base prices decided?**
 Base price differs per player, so someone has to set each one before auction day. Base prices also eat into the purse: if they average 80 points, each team's six purchases cost at least 480 of its 1,000 points before any bidding starts.
@@ -246,7 +248,7 @@ LocalStorage holds about 5 MB per origin. Twenty-eight photos stored as base64 a
 
 **Q12. How is undo implemented?**
 The source plan suggests reversible deltas per event.
-*Proposed default:* save a full state snapshot before each action and restore the previous one on undo. The state is a few KB, so snapshots cost little and cannot drift out of sync the way hand-written reverse operations can.
+*Built:* every auction action saves the previous state first (up to 100 steps, kept across refreshes). Undo restores it exactly, budgets and squads included, and writes an "Undid the ..." line to the activity log.
 
 **Q13. How do we show the draw was fair?** *Partly done.*
 The captain draw picks each captain with `crypto.getRandomValues`, using rejection sampling so every captain left in the pool is exactly equally likely (checked over 200,000 draws: 24.88 to 25.12% each). Each pick is stored with its time. Still to do: the same generator for player order within a set, and showing picks in the activity log once it exists.
