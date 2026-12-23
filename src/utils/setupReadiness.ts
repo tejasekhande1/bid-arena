@@ -15,8 +15,14 @@ interface SetupSnapshot {
   players: Player[]
 }
 
-export function playersNeeded(settings: TournamentSettings): number {
-  return settings.teamCount * settings.squadSize
+// Enough players for every team to reach its minimum squad, captains included.
+export function minimumPlayers(settings: TournamentSettings): number {
+  return settings.teamCount * settings.minSquadSize
+}
+
+// Auction buys per team: the squad limits minus the captain.
+export function purchaseRange(settings: TournamentSettings): { min: number; max: number } {
+  return { min: settings.minSquadSize - 1, max: settings.maxSquadSize - 1 }
 }
 
 export function effectiveBasePrice(player: Player, settings: TournamentSettings): number {
@@ -49,11 +55,11 @@ export function getSetupIssues({ settings, teams, players }: SetupSnapshot): Set
     seenNames.add(key)
   }
 
-  const needed = playersNeeded(settings)
+  const needed = minimumPlayers(settings)
   if (players.length < needed) {
     issues.push({
       area: 'players',
-      message: `${needed - players.length} more players needed (${players.length} of ${needed} entered).`,
+      message: `${needed - players.length} more players needed (${players.length} entered, at least ${needed} required).`,
     })
   }
 
@@ -65,9 +71,9 @@ export function getSetupIssues({ settings, teams, players }: SetupSnapshot): Set
     })
   }
 
-  // Every team must be able to fill its open slots: the cheapest players
-  // for all open slots must fit inside the combined purses.
-  const openSlots = settings.teamCount * (settings.squadSize - 1)
+  // Every team must be able to make its minimum buys: the cheapest players
+  // for all minimum slots must fit inside the combined purses.
+  const openSlots = settings.teamCount * purchaseRange(settings).min
   const auctionPrices = players
     .filter((player) => !player.isIconic)
     .map((player) => effectiveBasePrice(player, settings))
@@ -78,7 +84,7 @@ export function getSetupIssues({ settings, teams, players }: SetupSnapshot): Set
     if (minimumSpend > totalPurse) {
       issues.push({
         area: 'players',
-        message: `Base prices are too high: the cheapest ${openSlots} players cost ${minimumSpend} points, more than the ${totalPurse} points across all purses.`,
+        message: `Base prices are too high: the ${openSlots} cheapest players cost ${minimumSpend} points, more than the ${totalPurse} points across all purses.`,
       })
     }
   }

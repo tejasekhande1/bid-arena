@@ -1,18 +1,23 @@
 import { Field, NumberField, Panel, inputClass } from '../../components/common/form.tsx'
 import { SQUAD_SIZE_RANGE, TEAM_COUNT_RANGE } from '../../config/defaults.ts'
 import { useSetupStore } from '../../stores/setupStore.ts'
-import { playersNeeded } from '../../utils/setupReadiness.ts'
+import { minimumPlayers, purchaseRange } from '../../utils/setupReadiness.ts'
 
 export function TournamentSettingsForm() {
   const settings = useSetupStore((state) => state.settings)
   const updateSettings = useSetupStore((state) => state.updateSettings)
 
-  const needed = playersNeeded(settings)
+  const players = useSetupStore((state) => state.players)
+
+  const buys = purchaseRange(settings)
   const summary = [
-    { label: 'Players needed', value: needed },
+    { label: 'Players entered', value: `${players.length} (at least ${minimumPlayers(settings)})` },
     { label: 'Captains from the lucky draw', value: settings.teamCount },
-    { label: 'Players up for auction', value: needed - settings.teamCount },
-    { label: 'Players each team buys', value: settings.squadSize - 1 },
+    { label: 'Each team buys at auction', value: `${buys.min} to ${buys.max} players` },
+    {
+      label: 'Auction can place',
+      value: `${settings.teamCount * buys.min} to ${settings.teamCount * buys.max} players`,
+    },
   ]
 
   return (
@@ -39,24 +44,34 @@ export function TournamentSettingsForm() {
 
       <Panel title="Auction format" description="All amounts are in points. Changes save as you type.">
         <div className="grid gap-x-5 gap-y-4 sm:grid-cols-6">
-          <div className="sm:col-span-3">
+          <div className="sm:col-span-2">
             <NumberField
               label="Teams"
-              hint="Also the number of iconic players."
+              hint="One iconic player each."
               value={settings.teamCount}
               min={TEAM_COUNT_RANGE.min}
               max={TEAM_COUNT_RANGE.max}
               onChange={(teamCount) => updateSettings({ teamCount })}
             />
           </div>
-          <div className="sm:col-span-3">
+          <div className="sm:col-span-2">
             <NumberField
-              label="Squad size"
-              hint="Players per team, captain included."
-              value={settings.squadSize}
+              label="Minimum squad"
+              hint="Per team, captain included."
+              value={settings.minSquadSize}
               min={SQUAD_SIZE_RANGE.min}
+              max={settings.maxSquadSize}
+              onChange={(minSquadSize) => updateSettings({ minSquadSize })}
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <NumberField
+              label="Maximum squad"
+              hint="A full team stops bidding."
+              value={settings.maxSquadSize}
+              min={settings.minSquadSize}
               max={SQUAD_SIZE_RANGE.max}
-              onChange={(squadSize) => updateSettings({ squadSize })}
+              onChange={(maxSquadSize) => updateSettings({ maxSquadSize })}
             />
           </div>
           <div className="sm:col-span-2">

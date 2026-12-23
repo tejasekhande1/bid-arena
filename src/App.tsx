@@ -4,7 +4,7 @@ import { CaptainDrawPage } from './features/captain-draw/CaptainDrawPage.tsx'
 import { LandingPage } from './features/landing/LandingPage.tsx'
 import { TournamentSetupPage } from './features/tournament/TournamentSetupPage.tsx'
 import { useSetupStore } from './stores/setupStore.ts'
-import { SETUP_AREAS, getSetupIssues, playersNeeded } from './utils/setupReadiness.ts'
+import { SETUP_AREAS, getSetupIssues, minimumPlayers } from './utils/setupReadiness.ts'
 
 function useSetupIssues() {
   const settings = useSetupStore((state) => state.settings)
@@ -22,7 +22,7 @@ function LandingRoute() {
   return (
     <LandingPage
       settings={settings}
-      playerCount={Math.max(playerTotal, playersNeeded(settings))}
+      playerCount={Math.max(playerTotal, minimumPlayers(settings))}
       setupIssues={issues}
       onStart={() => navigate(ROUTES.captainDraw)}
       onOpenSetup={() => navigate(ROUTES.setup())}

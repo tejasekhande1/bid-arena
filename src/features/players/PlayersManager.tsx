@@ -3,7 +3,7 @@ import { Panel, inputClass, secondaryButtonClass } from '../../components/common
 import { PLAYER_ROLES } from '../../config/defaults.ts'
 import { useSetupStore } from '../../stores/setupStore.ts'
 import type { PlayerRole } from '../../types/tournament.ts'
-import { effectiveBasePrice, playersNeeded } from '../../utils/setupReadiness.ts'
+import { effectiveBasePrice, minimumPlayers } from '../../utils/setupReadiness.ts'
 import { PlayerForm } from './PlayerForm.tsx'
 import { createSamplePlayers } from './samplePlayers.ts'
 
@@ -41,7 +41,10 @@ export function PlayersManager() {
   const [confirmClear, setConfirmClear] = useState(false)
 
   const editing = players.find((player) => player.id === editingId) ?? null
-  const needed = playersNeeded(settings)
+  const needed = minimumPlayers(settings)
+  // Rehearsal data: a mid-size squad for every team.
+  const sampleCount =
+    settings.teamCount * Math.round((settings.minSquadSize + settings.maxSquadSize) / 2)
   const iconicCount = players.filter((player) => player.isIconic).length
   const iconicFull = iconicCount >= settings.teamCount
 
@@ -84,8 +87,8 @@ export function PlayersManager() {
       <section className="rounded-xl border border-white/10 bg-night-900/60">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-white/10 px-6 py-4">
           <p className="text-sm text-white/70">
-            <strong className="text-base font-semibold text-white">{players.length}</strong> of {needed}{' '}
-            players
+            <strong className="text-base font-semibold text-white">{players.length}</strong> players
+            (at least {needed})
           </p>
           <p className="text-sm text-white/70">
             <strong className="text-base font-semibold text-gold-300">{iconicCount}</strong> of{' '}
@@ -95,10 +98,10 @@ export function PlayersManager() {
             {players.length === 0 ? (
               <button
                 type="button"
-                onClick={() => replacePlayers(createSamplePlayers(needed, settings.teamCount))}
+                onClick={() => replacePlayers(createSamplePlayers(sampleCount, settings.teamCount))}
                 className={secondaryButtonClass}
               >
-                Load {needed} test players
+                Load {sampleCount} test players
               </button>
             ) : confirmClear ? (
               <>

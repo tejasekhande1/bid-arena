@@ -64,6 +64,28 @@ export const useSetupStore = create<SetupState>()(
       replacePlayers: (inputs) =>
         set({ players: inputs.map((input) => ({ ...input, id: newId() })) }),
     }),
-    { name: 'npl-auction:setup', version: 1 },
+    {
+      name: 'npl-auction:setup',
+      version: 3,
+      // Earlier versions stored a fixed squadSize (v1) or buys per team (v2);
+      // v3 stores the squad size range with the captain included.
+      migrate: (persisted, version) => {
+        const state = persisted as { settings: Record<string, unknown> }
+        if (version < 3) {
+          const {
+            squadSize: _squadSize,
+            minPurchases: _minPurchases,
+            maxPurchases: _maxPurchases,
+            ...settings
+          } = state.settings
+          state.settings = {
+            ...settings,
+            minSquadSize: DEFAULT_SETTINGS.minSquadSize,
+            maxSquadSize: DEFAULT_SETTINGS.maxSquadSize,
+          }
+        }
+        return state as unknown as SetupState
+      },
+    },
   ),
 )

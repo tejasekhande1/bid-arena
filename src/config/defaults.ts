@@ -9,14 +9,15 @@ import type {
 export const DEFAULT_SETTINGS: TournamentSettings = {
   tournamentName: 'Noovosoft Premier League 2027',
   teamCount: 4,
-  squadSize: 7,
+  minSquadSize: 6,
+  maxSquadSize: 8,
   budgetPerTeam: 1000,
   defaultBasePrice: 50, // used when a player has no base price of their own
   bidIncrement: 10,
 }
 
 export const TEAM_COUNT_RANGE = { min: 2, max: 8 }
-export const SQUAD_SIZE_RANGE = { min: 2, max: 15 }
+export const SQUAD_SIZE_RANGE = { min: 2, max: 16 }
 
 export const TEAM_COLOURS = [
   '#e2554f',

@@ -1,7 +1,9 @@
 export interface TournamentSettings {
   tournamentName: string
   teamCount: number
-  squadSize: number
+  // Squad limits with the captain included; a team buys one fewer at auction.
+  minSquadSize: number
+  maxSquadSize: number
   budgetPerTeam: number
   defaultBasePrice: number
   bidIncrement: number

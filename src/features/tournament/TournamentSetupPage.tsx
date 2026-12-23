@@ -1,6 +1,6 @@
 import { CricketBall } from '../../components/common/CricketBall.tsx'
 import { useSetupStore } from '../../stores/setupStore.ts'
-import { getSetupIssues, playersNeeded, type SetupArea } from '../../utils/setupReadiness.ts'
+import { getSetupIssues, type SetupArea } from '../../utils/setupReadiness.ts'
 import { PlayersManager } from '../players/PlayersManager.tsx'
 import { TeamsEditor } from './TeamsEditor.tsx'
 import { TournamentSettingsForm } from './TournamentSettingsForm.tsx'
@@ -22,7 +22,7 @@ export function TournamentSetupPage({ section: tab, onSectionChange, onBack }: T
   const tabs: { id: SetupArea; label: string; count?: string }[] = [
     { id: 'tournament', label: 'Tournament' },
     { id: 'teams', label: 'Teams', count: String(teams.length) },
-    { id: 'players', label: 'Players', count: `${players.length}/${playersNeeded(settings)}` },
+    { id: 'players', label: 'Players', count: String(players.length) },
   ]
 
   return (

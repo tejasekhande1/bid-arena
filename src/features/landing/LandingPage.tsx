@@ -55,7 +55,11 @@ export function LandingPage({
   const format = [
     { label: 'Teams', value: settings.teamCount },
     { label: 'Players', value: playerCount },
-    { label: 'Squad', value: settings.squadSize, note: 'incl. captain' },
+    {
+      label: 'Squad',
+      value: `${settings.minSquadSize} to ${settings.maxSquadSize}`,
+      note: 'incl. captain',
+    },
     { label: 'Purse', value: formatPoints(settings.budgetPerTeam), note: 'points' },
     { label: 'Bid step', value: settings.bidIncrement, note: 'points' },
   ]
@@ -124,7 +128,7 @@ export function LandingPage({
               <dt className="text-xs font-semibold tracking-[0.2em] text-gold-300 uppercase">
                 {item.label}
               </dt>
-              <dd className="font-display text-3xl leading-tight font-bold text-white">
+              <dd className="font-display text-3xl leading-tight font-bold whitespace-nowrap text-white">
                 {item.value}
                 {item.note && (
                   <span className="ml-1 font-sans text-xs font-normal text-white/50">{item.note}</span>

@@ -8,10 +8,10 @@ Source: `company_cricket_auction_implementation_plan.pdf`. This file replaces th
 | --- | --- |
 | Tournament | Noovosoft Premier League 2027 |
 | Teams | 4 |
-| Players | about 28 |
-| Squad size | 7 per team, captain included |
+| Players | about 28, not yet confirmed |
+| Squad size | 6 to 8 per team, captain included (5 to 7 bought at auction) |
 | Captain draw | 4 iconic players |
-| Auction pool | 24 players |
+| Auction pool | all non-captain players (24 if there are 28) |
 | Starting budget | 1,000 points per team |
 
 ## Objective
@@ -31,7 +31,7 @@ The work splits into two phases. Teams and players are set up ahead of time by t
 | Before auction day | 1 | Tournament setup | Team names, colours, budgets and auction rules configured. |
 | Before auction day | 2 | Player registration | Player list, roles, base prices and the four iconic players entered. |
 | Auction day | 3 | Captain lucky draw | The four iconic players randomly assigned to the four teams. First thing after Start Auction. |
-| Auction day | 4 | Live player auction | The remaining 24 players auctioned and winning bids recorded. |
+| Auction day | 4 | Live player auction | All non-captain players auctioned and winning bids recorded. |
 | Auction day | 5 | Team formation | Squads, player counts and remaining budgets reviewed. |
 | Auction day | 6 | Results and export | Final squads published; PDF, Excel and JSON backup exported. |
 
@@ -45,10 +45,11 @@ All values are editable in Settings. None are hard-coded.
 | --- | --- |
 | Tournament name | Noovosoft Premier League 2027 |
 | Teams | 4 |
-| Players | 28, worked out as teams × squad size |
-| Players per team | 7, captain included |
-| Iconic players (captains) | 4 |
-| Auction pool | 24 players |
+| Players | At least teams × minimum squad = 24; about 28 expected, not confirmed |
+| Minimum squad | 6, captain included |
+| Maximum squad | 8, captain included |
+| Iconic players (captains) | 4, one per team |
+| Auction pool | Every player who is not a captain |
 | Budget per team | 1,000 points |
 | Base price | Set per player; 50 points when none is given |
 | Minimum bid increment | 10 points |
@@ -57,7 +58,7 @@ All values are editable in Settings. None are hard-coded.
 
 ### 3.1 Tournament setup
 
-- **R1.1** Create and edit four teams: name, colour, budget and maximum squad size.
+- **R1.1** Create and edit four teams: name and colour. Purse, minimum squad and maximum squad are set once for all teams.
 - **R1.2** Configure tournament name, default base price, bid increment, iconic-player count and auction rules.
 - **R1.3** Block the auction from starting until required setup is complete: all teams named, all players entered with a base price, and exactly four iconic players flagged. Start Auction shows what is missing instead of opening the draw.
 
@@ -82,7 +83,7 @@ All values are editable in Settings. None are hard-coded.
 - **R4.1** Show one player at a time: name, role, photo, base price and current highest bid.
 - **R4.2** Show all four teams with remaining budget and squad capacity.
 - **R4.3** Per-team bid buttons using the configured increment; optional custom bid entry by the auctioneer.
-- **R4.4** A bid is valid only if it exceeds the current bid, the team can afford it, and the team has a free squad slot.
+- **R4.4** A bid is valid only if it exceeds the current bid, the team can afford it, and the team is below its maximum squad.
 - **R4.5** The player is assigned and the amount deducted only when the auctioneer confirms the sale.
 - **R4.6** Support Sold, Unsold, skip to next player, a second round for unsold players, and undo last action.
 - **R4.7** Keep a timestamped activity and bidding history.
@@ -90,7 +91,7 @@ All values are editable in Settings. None are hard-coded.
 ### 3.5 Team squads and results
 
 - **R5.1** Per team: captain, purchased players, roles, total spent and remaining budget.
-- **R5.2** Show squad completion; block completion if team sizes or other configured rules are not met.
+- **R5.2** Show squad completion; block completion while any team is below the minimum squad.
 - **R5.3** Side-by-side comparison of all four teams.
 - **R5.4** Show highest-priced player, spending per team, unsold players and full purchase history.
 - **R5.5** Export team squads to PDF and Excel, and the complete state to JSON.
@@ -103,7 +104,7 @@ All values are editable in Settings. None are hard-coded.
 | Opening bid | The first bid on a player is at least that player's base price. |
 | Increasing bids | Each new bid must exceed the current highest bid. |
 | Budget validation | Bids above the team's remaining budget are rejected. |
-| Squad limit | A team at maximum squad size cannot bid. |
+| Squad limit | A team at its maximum squad cannot bid. |
 | Unique ownership | A player can be sold to one team only. |
 | Sale confirmation | No budget deduction or player assignment until the auctioneer confirms. |
 | Unsold players | Unsold players stay available for a later round. |
@@ -196,15 +197,15 @@ Each question has a proposed default. Unless someone objects, development goes a
 ### Auction rules
 
 **Q1. What happens to players still unsold after the second round?**
-With 24 players and 4 teams × 6 open slots, the pool has no slack. One player unsold at the end means one team finishes short of 7, and R5.2 blocks completion.
-*Proposed default:* leftover players go at base price to teams with open slots, assigned by draw.
+Each team must buy at least 5 players (squad of 6 with the captain), so 4 teams need 20 from the pool and can take up to 28. With 28 players the pool is 24, which leaves 4 spare above the minimum. A team can still end below 6 if it stops bidding while players go unsold.
+*Proposed default:* leftover players go at base price to teams below the minimum squad, assigned by draw. Players left once every team has reached its minimum stay unsold.
 
 **Q2. Should the reserve-budget rule be mandatory?**
-Without it, a team can spend 980 points on two players and be unable to fill its other four slots. The maximum bid for a team is: remaining budget minus (open slots after this purchase × base price). Because base prices differ per player, the reserve uses the lowest base price among players still in the pool. If that is 50, a team's first purchase is capped at 1,000 − 5 × 50 = **750 points**.
+Without it, a team can spend 980 points on two players and be unable to make its other three minimum buys. The maximum bid for a team is: remaining budget minus (minimum buys still needed after this purchase × base price). Buys beyond the minimum squad need no reserve. Because base prices differ per player, the reserve uses the lowest base price among players still in the pool. If that is 50, a team's first purchase is capped at 1,000 − 4 × 50 = **800 points**.
 *Proposed default:* mandatory, always on.
 
 **Q3. What happens when only one team can still bid?**
-Once three teams are full, the remaining players have a single possible buyer and there is no contest.
+Once three teams reach the maximum squad of 8, the remaining players have a single possible buyer and there is no contest.
 *Proposed default:* the player goes to that team at base price, confirmed by the auctioneer.
 
 **Q4. Does a captain cost anything against the team budget?**
@@ -254,3 +255,9 @@ The `xlsx` package on the npm registry is outdated; SheetJS now publishes from `
 **Q15. Should the projector get its own audience view?**
 A second browser window on the projector shows the current player, bids and team budgets, while the auctioneer works in the controller window on the laptop screen. Both windows run in the same browser, kept in sync with `BroadcastChannel`, so no backend is involved.
 *Proposed default:* not in the MVP; add after Day 7 if time allows.
+
+### Format
+
+**Q16. Does the maximum of 8 include the captain?**
+Confirmed: the minimum of 6 includes the captain. The app reads the maximum of 8 the same way, so each team buys 5 to 7 players at auction.
+*Proposed default:* captain included in both. If the maximum excludes the captain, set Maximum squad to 9 on the Tournament tab; no code change is needed.
