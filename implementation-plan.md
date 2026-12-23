@@ -1,0 +1,247 @@
+# Noovosoft Premier League 2027: Auction Manager Implementation Plan
+
+Source: `company_cricket_auction_implementation_plan.pdf`. This file replaces the PDF as the working plan. Open questions are in [section 10](#10-open-questions); answers there change the rules in sections 3 and 4.
+
+## Tournament at a glance
+
+| Setting | Value |
+| --- | --- |
+| Tournament | Noovosoft Premier League 2027 |
+| Teams | 4 |
+| Players | about 28 |
+| Squad size | 7 per team, captain included |
+| Captain draw | 4 iconic players |
+| Auction pool | 24 players |
+| Starting budget | 1,000 points per team |
+
+## Objective
+
+A standalone, frontend-only web app to run the player auction for the Noovosoft Premier League 2027. It runs on one laptop, works without internet after setup, keeps its data after a refresh, and needs no backend, database or hosting.
+
+## Operating model
+
+One laptop is the auction controller, connected to a projector or TV. The auctioneer operates the app and everyone watches the shared screen. No multi-device sync is needed.
+
+## 1. Auction workflow
+
+| Step | Module | Outcome |
+| --- | --- | --- |
+| 1 | Tournament setup | Team names, colours, budgets and auction rules configured. |
+| 2 | Player registration | Player list, roles and the four iconic players entered. |
+| 3 | Captain lucky draw | The four iconic players randomly assigned to the four teams. |
+| 4 | Live player auction | The remaining 24 players auctioned and winning bids recorded. |
+| 5 | Team formation | Squads, player counts and remaining budgets reviewed. |
+| 6 | Results and export | Final squads published; PDF, Excel and JSON backup exported. |
+
+## 2. Default configuration
+
+All values are editable in Settings. None are hard-coded.
+
+| Setting | Default |
+| --- | --- |
+| Tournament name | Noovosoft Premier League 2027 |
+| Teams | 4 |
+| Players | 28 |
+| Players per team | 7, captain included |
+| Iconic players (captains) | 4 |
+| Auction pool | 24 players |
+| Budget per team | 1,000 points |
+| Base price | 50 points |
+| Minimum bid increment | 10 points |
+
+## 3. Functional requirements
+
+### 3.1 Tournament setup
+
+- **R1.1** Create and edit four teams: name, colour, budget and maximum squad size.
+- **R1.2** Configure tournament name, base price, bid increment, iconic-player count and auction rules.
+- **R1.3** Block the auction from starting until required setup is complete.
+
+### 3.2 Player management
+
+- **R2.1** Add, edit and remove players; search and filter the list.
+- **R2.2** Fields: name, employee ID (optional), role, batting and bowling details, photo (optional), iconic-player flag.
+- **R2.3** CSV import, with validation for duplicate players and missing required fields.
+- **R2.4** Exactly four iconic players are required before the captain draw.
+
+### 3.3 Captain lucky draw
+
+- **R3.1** Show the four iconic players and four unassigned team slots.
+- **R3.2** Run an animated draw that assigns each captain to one remaining team.
+- **R3.3** Each captain and each team is assigned exactly once.
+- **R3.4** Each captain is added to the team's squad automatically and excluded from the regular auction.
+- **R3.5** Each assignment is saved immediately.
+
+### 3.4 Live player auction
+
+- **R4.1** Show one player at a time: name, role, photo, base price and current highest bid.
+- **R4.2** Show all four teams with remaining budget and squad capacity.
+- **R4.3** Per-team bid buttons using the configured increment; optional custom bid entry by the auctioneer.
+- **R4.4** A bid is valid only if it exceeds the current bid, the team can afford it, and the team has a free squad slot.
+- **R4.5** The player is assigned and the amount deducted only when the auctioneer confirms the sale.
+- **R4.6** Support Sold, Unsold, skip to next player, a second round for unsold players, and undo last action.
+- **R4.7** Keep a timestamped activity and bidding history.
+
+### 3.5 Team squads and results
+
+- **R5.1** Per team: captain, purchased players, roles, total spent and remaining budget.
+- **R5.2** Show squad completion; block completion if team sizes or other configured rules are not met.
+- **R5.3** Side-by-side comparison of all four teams.
+- **R5.4** Show highest-priced player, spending per team, unsold players and full purchase history.
+- **R5.5** Export team squads to PDF and Excel, and the complete state to JSON.
+
+## 4. Auction rules and safeguards
+
+| Rule | App behaviour |
+| --- | --- |
+| One active player | Only one player is in the live auction at a time. |
+| Increasing bids | Each new bid must exceed the current highest bid. |
+| Budget validation | Bids above the team's remaining budget are rejected. |
+| Squad limit | A team at maximum squad size cannot bid. |
+| Unique ownership | A player can be sold to one team only. |
+| Sale confirmation | No budget deduction or player assignment until the auctioneer confirms. |
+| Unsold players | Unsold players stay available for a later round. |
+| Undo | The last action can be reversed, including budget and squad changes. |
+| Reserve budget | Optional in the source plan: a team cannot spend so much that it cannot fill its remaining slots at base price. See Q2. |
+
+## 5. Technical architecture
+
+| Layer | Choice | Purpose |
+| --- | --- | --- |
+| Frontend | React 19 + TypeScript + Vite 8 (scaffolded) | Standalone browser app |
+| Styling | Tailwind CSS | Responsive, projector-friendly layouts |
+| State | Zustand | Shared tournament and auction state |
+| Persistence | LocalStorage | Restore state after refresh or browser restart |
+| Backup | JSON export and import | Recover if browser storage is cleared |
+| Motion | Framer Motion (optional) | Captain draw and auction animations |
+| Exports | SheetJS and jsPDF | Excel and PDF reports |
+
+### Source structure
+
+```
+src/
+  components/   layout, common, auction
+  features/     tournament, players, captain-draw, live-auction, teams, results
+  stores/       tournament, player, auction
+  services/     storage, auction, export
+  types/
+  utils/
+  App.tsx
+```
+
+### Core data entities
+
+- **Player:** id, name, employeeId (optional), role, isIconic, photo (optional).
+- **Team:** id, name, colour, captainId, budget, remainingBudget, playerIds.
+- **Auction state:** status, currentPlayerId, highestBid, highestBidTeamId, soldPlayerIds, unsoldPlayerIds.
+- **Auction event:** id, type, playerId, teamId, bid amount, timestamp, and the state needed to reverse it.
+
+## 6. Persistence and recovery
+
+- **R6.1** Auto-save every meaningful state change to LocalStorage.
+- **R6.2** On startup, load and validate saved state before showing the dashboard.
+- **R6.3** Persist captain assignments, current player, current bid, budgets, squads and auction history.
+- **R6.4** Export Backup (JSON) and Import Backup actions.
+- **R6.5** Reset Auction with a confirmation step. Resetting auction progress is separate from deleting the player and team setup.
+- **R6.6** Last-saved indicator; handle storage quota and corrupted-data errors without crashing.
+
+LocalStorage belongs to one browser profile on one laptop and does not sync anywhere. Use one controller laptop throughout and keep a JSON backup in a separate location.
+
+## 7. Development schedule
+
+| Day | Focus | Deliverables |
+| --- | --- | --- |
+| 1 | Project and settings | Setup, routing, styling, tournament settings, team setup. |
+| 2 | Player management | Player CRUD, roles, iconic selection, CSV import and validation. |
+| 3 | Captain draw | Random assignment, animation, reveal, persistence. |
+| 4 to 5 | Live auction | Bidding flow, budget validation, sold and unsold, undo, event history. |
+| 6 | Squads and exports | Team views, summary, PDF and Excel exports, JSON backup and restore. |
+| 7 | Testing and rehearsal | Full auction run, refresh recovery, edge cases, projector tuning. |
+
+**MVP scope:** tournament setup, player registration, captain draw, live auction, budget validation, final squads, LocalStorage persistence and JSON backup and restore. Build and rehearse these first. Animations and extra reports come after the core flow is reliable.
+
+## 8. Testing checklist
+
+- [ ] Refresh during setup, captain draw and live bidding; the exact state is restored.
+- [ ] Close and reopen the browser; saved data is restored.
+- [ ] Bid above a team's remaining budget; rejected.
+- [ ] Bid from a team at its squad limit; rejected.
+- [ ] Sell the same player twice; prevented.
+- [ ] Undo a confirmed sale; player status, team budget and squad are restored.
+- [ ] Unsold players and the second round work.
+- [ ] Export JSON, clear data, import the backup; everything is recovered.
+- [ ] Run at projector resolution; key text is readable from the back of the room.
+
+## 9. Auction-day preparation
+
+- [ ] Enter and verify all player names and roles.
+- [ ] Confirm the four iconic players and the team names.
+- [ ] Run a full practice auction on test data, then reset.
+- [ ] Export a fresh JSON backup before the start.
+- [ ] Charge the laptop, connect the projector or TV, have a charger and HDMI adapter at hand.
+- [ ] Close other apps and tabs; use the same browser profile throughout.
+- [ ] Assign an auctioneer, a scorekeeper or observer, and a player coordinator.
+- [ ] After the auction, export final squads and a second JSON backup.
+
+## 10. Open questions
+
+Each question has a proposed default. Unless someone objects, development goes ahead on the default.
+
+### Auction rules
+
+**Q1. What happens to players still unsold after the second round?**
+With 24 players and 4 teams × 6 open slots, the pool has no slack. One player unsold at the end means one team finishes short of 7, and R5.2 blocks completion.
+*Proposed default:* leftover players go at base price to teams with open slots, assigned by draw.
+
+**Q2. Should the reserve-budget rule be mandatory?**
+Without it, a team can spend 980 points on two players and be unable to fill its other four slots. The maximum bid for a team is: remaining budget minus (open slots after this purchase × base price). For a team's first purchase that is 1,000 − 5 × 50 = **750 points**.
+*Proposed default:* mandatory, always on.
+
+**Q3. What happens when only one team can still bid?**
+Once three teams are full, the remaining players have a single possible buyer and there is no contest.
+*Proposed default:* the player goes to that team at base price, confirmed by the auctioneer.
+
+**Q4. Does a captain cost anything against the team budget?**
+The source plan does not say.
+*Proposed default:* captains are free; every team starts the auction with the full 1,000 points.
+
+**Q5. Can the current highest bidder raise its own bid?**
+*Proposed default:* no. The leading team's bid button is disabled.
+
+**Q6. Is the iconic-player count tied to the team count?**
+R1.2 makes it configurable, but R2.4 and R3.3 require exactly one captain per team.
+*Proposed default:* iconic-player count always equals team count and is not edited separately.
+
+**Q7. In what order are players put up for auction?**
+*Proposed default:* random order, shuffled once when the auction starts and saved, with the auctioneer able to pick a specific player manually.
+
+### Technical
+
+**Q8. How is the app opened on auction day?**
+A standard Vite build cannot be opened by double-clicking `index.html`: Chrome blocks module scripts on `file://`.
+*Proposed default:* build to one self-contained HTML file with `vite-plugin-singlefile`. Fallback: `npm run preview` on a fixed port.
+
+**Q9. How are LocalStorage origins kept stable?**
+Data saved under `localhost:5173` is invisible under `localhost:5174`. A port change on the day looks like data loss.
+*Proposed default:* pin the port in `vite.config.ts` (`strictPort: true`), and bundle all fonts and assets locally so nothing loads from the internet.
+
+**Q10. Where are player photos stored?**
+LocalStorage holds about 5 MB per origin. Twenty-eight photos stored as base64 at 200 KB each exceed that.
+*Proposed default:* resize to a small square thumbnail (about 200 × 200 px, JPEG) on upload and keep them in LocalStorage. Move to IndexedDB only if that proves too small.
+
+**Q11. How is undo implemented?**
+The source plan suggests reversible deltas per event.
+*Proposed default:* save a full state snapshot before each action and restore the previous one on undo. The state is a few KB, so snapshots cost little and cannot drift out of sync the way hand-written reverse operations can.
+
+**Q12. How do we show the draw was fair?**
+*Proposed default:* use `crypto.getRandomValues` for the draw and the player order, and write each result to the activity log.
+
+**Q13. Which SheetJS package?**
+The `xlsx` package on the npm registry is outdated; SheetJS now publishes from `cdn.sheetjs.com`.
+*Proposed default:* install from the SheetJS CDN tarball, pinned to a version.
+
+### Optional
+
+**Q14. Should the projector get its own audience view?**
+A second browser window on the projector shows the current player, bids and team budgets, while the auctioneer works in the controller window on the laptop screen. Both windows run in the same browser, kept in sync with `BroadcastChannel`, so no backend is involved.
+*Proposed default:* not in the MVP; add after Day 7 if time allows.

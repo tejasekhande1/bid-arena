@@ -1,0 +1,62 @@
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/oswald';
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Inter Variable', system-ui, sans-serif;
+  --font-display: 'Oswald Variable', 'Arial Narrow', sans-serif;
+
+  --color-night-950: #050b1a;
+  --color-night-900: #0a1530;
+  --color-night-800: #12214a;
+  --color-night-700: #1d3166;
+  --color-gold-300: #ffdf8a;
+  --color-gold-400: #f5c242;
+  --color-gold-500: #e0a91e;
+  --color-pitch-400: #3fbf72;
+
+  --animate-rise: rise 0.7s ease-out both;
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(16px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  @apply bg-night-950 font-sans text-white antialiased;
+}
+
+/* Floodlit stadium: light from the top, mown outfield stripes at the bottom. */
+.stadium-bg {
+  background:
+    radial-gradient(ellipse 70% 45% at 50% -5%, rgb(245 194 66 / 0.22), transparent 70%),
+    radial-gradient(ellipse 90% 50% at 50% 115%, rgb(63 191 114 / 0.28), transparent 70%),
+    linear-gradient(180deg, var(--color-night-900), var(--color-night-950));
+}
+
+.stadium-bg::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 35%;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    90deg,
+    rgb(63 191 114 / 0.06) 0 80px,
+    transparent 80px 160px
+  );
+  mask-image: linear-gradient(to top, black, transparent);
+}
