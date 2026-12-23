@@ -45,7 +45,6 @@ export function LandingPage({ settings, onStart }: LandingPageProps) {
     { label: 'Players', value: settings.playerCount },
     { label: 'Squad', value: settings.squadSize, note: 'incl. captain' },
     { label: 'Purse', value: formatPoints(settings.budgetPerTeam), note: 'points' },
-    { label: 'Base price', value: settings.basePrice, note: 'points' },
     { label: 'Bid step', value: settings.bidIncrement, note: 'points' },
   ]
 

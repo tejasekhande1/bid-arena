@@ -46,7 +46,7 @@ All values are editable in Settings. None are hard-coded.
 | Iconic players (captains) | 4 |
 | Auction pool | 24 players |
 | Budget per team | 1,000 points |
-| Base price | 50 points |
+| Base price | Set per player; 50 points when none is given |
 | Minimum bid increment | 10 points |
 
 ## 3. Functional requirements
@@ -54,13 +54,13 @@ All values are editable in Settings. None are hard-coded.
 ### 3.1 Tournament setup
 
 - **R1.1** Create and edit four teams: name, colour, budget and maximum squad size.
-- **R1.2** Configure tournament name, base price, bid increment, iconic-player count and auction rules.
+- **R1.2** Configure tournament name, default base price, bid increment, iconic-player count and auction rules.
 - **R1.3** Block the auction from starting until required setup is complete.
 
 ### 3.2 Player management
 
 - **R2.1** Add, edit and remove players; search and filter the list.
-- **R2.2** Fields: name, employee ID (optional), role, batting and bowling details, photo (optional), iconic-player flag.
+- **R2.2** Fields: name, employee ID (optional), role, batting and bowling details, base price, photo (optional), iconic-player flag. Base price falls back to the tournament default when left empty.
 - **R2.3** CSV import, with validation for duplicate players and missing required fields.
 - **R2.4** Exactly four iconic players are required before the captain draw.
 
@@ -95,6 +95,7 @@ All values are editable in Settings. None are hard-coded.
 | Rule | App behaviour |
 | --- | --- |
 | One active player | Only one player is in the live auction at a time. |
+| Opening bid | The first bid on a player is at least that player's base price. |
 | Increasing bids | Each new bid must exceed the current highest bid. |
 | Budget validation | Bids above the team's remaining budget are rejected. |
 | Squad limit | A team at maximum squad size cannot bid. |
@@ -102,7 +103,7 @@ All values are editable in Settings. None are hard-coded.
 | Sale confirmation | No budget deduction or player assignment until the auctioneer confirms. |
 | Unsold players | Unsold players stay available for a later round. |
 | Undo | The last action can be reversed, including budget and squad changes. |
-| Reserve budget | Optional in the source plan: a team cannot spend so much that it cannot fill its remaining slots at base price. See Q2. |
+| Reserve budget | Optional in the source plan: a team cannot spend so much that it cannot fill its remaining slots. See Q2. |
 
 ## 5. Technical architecture
 
@@ -131,7 +132,7 @@ src/
 
 ### Core data entities
 
-- **Player:** id, name, employeeId (optional), role, isIconic, photo (optional).
+- **Player:** id, name, employeeId (optional), role, basePrice, isIconic, photo (optional).
 - **Team:** id, name, colour, captainId, budget, remainingBudget, playerIds.
 - **Auction state:** status, currentPlayerId, highestBid, highestBidTeamId, soldPlayerIds, unsoldPlayerIds.
 - **Auction event:** id, type, playerId, teamId, bid amount, timestamp, and the state needed to reverse it.
@@ -194,7 +195,7 @@ With 24 players and 4 teams × 6 open slots, the pool has no slack. One player u
 *Proposed default:* leftover players go at base price to teams with open slots, assigned by draw.
 
 **Q2. Should the reserve-budget rule be mandatory?**
-Without it, a team can spend 980 points on two players and be unable to fill its other four slots. The maximum bid for a team is: remaining budget minus (open slots after this purchase × base price). For a team's first purchase that is 1,000 − 5 × 50 = **750 points**.
+Without it, a team can spend 980 points on two players and be unable to fill its other four slots. The maximum bid for a team is: remaining budget minus (open slots after this purchase × base price). Because base prices differ per player, the reserve uses the lowest base price among players still in the pool. If that is 50, a team's first purchase is capped at 1,000 − 5 × 50 = **750 points**.
 *Proposed default:* mandatory, always on.
 
 **Q3. What happens when only one team can still bid?**
@@ -215,33 +216,37 @@ R1.2 makes it configurable, but R2.4 and R3.3 require exactly one captain per te
 **Q7. In what order are players put up for auction?**
 *Proposed default:* random order, shuffled once when the auction starts and saved, with the auctioneer able to pick a specific player manually.
 
+**Q8. How are player base prices decided?**
+Base price differs per player, so someone has to set each one before auction day. Base prices also eat into the purse: if they average 80 points, each team's six purchases cost at least 480 of its 1,000 points before any bidding starts.
+*Proposed default:* three tiers set by the organisers (for example 100, 75 and 50 points), entered per player or through the CSV import. Confirm the tiers and who assigns them.
+
 ### Technical
 
-**Q8. How is the app opened on auction day?**
+**Q9. How is the app opened on auction day?**
 A standard Vite build cannot be opened by double-clicking `index.html`: Chrome blocks module scripts on `file://`.
 *Proposed default:* build to one self-contained HTML file with `vite-plugin-singlefile`. Fallback: `npm run preview` on a fixed port.
 
-**Q9. How are LocalStorage origins kept stable?**
+**Q10. How are LocalStorage origins kept stable?**
 Data saved under `localhost:5173` is invisible under `localhost:5174`. A port change on the day looks like data loss.
 *Proposed default:* pin the port in `vite.config.ts` (`strictPort: true`), and bundle all fonts and assets locally so nothing loads from the internet.
 
-**Q10. Where are player photos stored?**
+**Q11. Where are player photos stored?**
 LocalStorage holds about 5 MB per origin. Twenty-eight photos stored as base64 at 200 KB each exceed that.
 *Proposed default:* resize to a small square thumbnail (about 200 × 200 px, JPEG) on upload and keep them in LocalStorage. Move to IndexedDB only if that proves too small.
 
-**Q11. How is undo implemented?**
+**Q12. How is undo implemented?**
 The source plan suggests reversible deltas per event.
 *Proposed default:* save a full state snapshot before each action and restore the previous one on undo. The state is a few KB, so snapshots cost little and cannot drift out of sync the way hand-written reverse operations can.
 
-**Q12. How do we show the draw was fair?**
+**Q13. How do we show the draw was fair?**
 *Proposed default:* use `crypto.getRandomValues` for the draw and the player order, and write each result to the activity log.
 
-**Q13. Which SheetJS package?**
+**Q14. Which SheetJS package?**
 The `xlsx` package on the npm registry is outdated; SheetJS now publishes from `cdn.sheetjs.com`.
 *Proposed default:* install from the SheetJS CDN tarball, pinned to a version.
 
 ### Optional
 
-**Q14. Should the projector get its own audience view?**
+**Q15. Should the projector get its own audience view?**
 A second browser window on the projector shows the current player, bids and team budgets, while the auctioneer works in the controller window on the laptop screen. Both windows run in the same browser, kept in sync with `BroadcastChannel`, so no backend is involved.
 *Proposed default:* not in the MVP; add after Day 7 if time allows.

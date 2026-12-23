@@ -7,6 +7,6 @@ export const DEFAULT_SETTINGS: TournamentSettings = {
   playerCount: 28,
   squadSize: 7,
   budgetPerTeam: 1000,
-  basePrice: 50,
+  defaultBasePrice: 50, // used when a player has no base price of their own
   bidIncrement: 10,
 }

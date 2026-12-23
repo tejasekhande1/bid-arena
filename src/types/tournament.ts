@@ -4,6 +4,6 @@ export interface TournamentSettings {
   playerCount: number
   squadSize: number
   budgetPerTeam: number
-  basePrice: number
+  defaultBasePrice: number
   bidIncrement: number
 }
