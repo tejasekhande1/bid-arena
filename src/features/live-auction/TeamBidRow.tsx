@@ -10,6 +10,8 @@ interface TeamBidRowProps {
   cap: number
   amount: number | null
   problem: string | null
+  // Set when the fair-share rule holds this team back; explains who needs the players.
+  holdNote: string | null
   leading: boolean
   canBid: boolean
   onBid: () => void
@@ -23,6 +25,7 @@ export function TeamBidRow({
   cap,
   amount,
   problem,
+  holdNote,
   leading,
   canBid,
   onBid,
@@ -32,16 +35,16 @@ export function TeamBidRow({
 
   return (
     <div
-      className={`flex min-h-0 flex-1 items-center gap-[1vw] rounded-2xl border-2 px-[1vw] py-[1vh] transition ${
-        leading ? 'shadow-[0_0_35px_var(--team)]' : ''
+      className={`flex min-h-0 flex-1 items-center gap-[1vw] rounded-2xl px-[1vw] py-[1vh] transition ${
+        leading ? 'border-[3px] shadow-[0_0_40px_var(--team)]' : 'border-2'
       }`}
       style={
         {
           '--team': team.colour,
           borderColor: leading ? team.colour : 'rgb(255 255 255 / 0.08)',
-          background: `radial-gradient(circle at 10% 50%, color-mix(in srgb, ${team.colour} ${
-            leading ? 45 : 22
-          }%, transparent), transparent 65%), linear-gradient(180deg, #0d1a3a, #050b1a)`,
+          background: leading
+            ? `linear-gradient(90deg, color-mix(in srgb, ${team.colour} 70%, #050b1a), color-mix(in srgb, ${team.colour} 30%, #050b1a))`
+            : `radial-gradient(circle at 10% 50%, color-mix(in srgb, ${team.colour} 22%, transparent), transparent 65%), linear-gradient(180deg, #0d1a3a, #050b1a)`,
         } as CSSProperties
       }
     >
@@ -58,7 +61,7 @@ export function TeamBidRow({
             {team.name}
           </span>
           {leading && (
-            <span className="rounded-full bg-gold-400 px-2 text-[1.2vh] font-bold tracking-wider text-night-950 uppercase">
+            <span className="rounded-full bg-white px-2.5 py-0.5 text-[1.4vh] font-bold tracking-wider text-night-950 uppercase shadow">
               Leading
             </span>
           )}
@@ -82,6 +85,11 @@ export function TeamBidRow({
             {full ? 'Squad full' : neededForMinimum > 0 ? `needs ${neededForMinimum} more` : 'minimum reached'}
           </span>
         </p>
+        {holdNote && (
+          <p className="mt-[0.5vh] rounded-md bg-amber-300/15 px-2 py-[0.3vh] text-[1.35vh] leading-snug text-amber-200">
+            Holding back: {holdNote}
+          </p>
+        )}
       </div>
 
       <div className="text-right">
@@ -96,7 +104,7 @@ export function TeamBidRow({
         type="button"
         onClick={onBid}
         disabled={!canBid || problem !== null}
-        title={problem ?? undefined}
+        title={holdNote ?? problem ?? undefined}
         className="w-[9vw] min-w-24 shrink-0 rounded-xl px-2 py-[1.2vh] text-center font-display font-bold uppercase transition enabled:hover:brightness-110 disabled:cursor-not-allowed"
         style={{
           backgroundColor: problem === null && canBid ? team.colour : 'rgb(255 255 255 / 0.06)',

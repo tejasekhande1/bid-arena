@@ -113,22 +113,26 @@ export function getSetupIssues({ settings, teams, sets, players }: SetupSnapshot
     })
   }
 
-  // Every team must be able to make its minimum buys: the cheapest players
-  // for all minimum slots must fit inside the combined purses.
-  const openSlots = settings.teamCount * purchaseRange(settings).min
-  const auctionPrices = players
-    .filter((player) => !player.isIconic)
-    .map((player) => resolveBasePrice(player, settings, sets).price)
-    .sort((a, b) => a - b)
-  if (auctionPrices.length >= openSlots) {
-    const minimumSpend = auctionPrices.slice(0, openSlots).reduce((sum, price) => sum + price, 0)
-    const totalPurse = settings.teamCount * settings.budgetPerTeam
-    if (minimumSpend > totalPurse) {
-      issues.push({
-        area: 'players',
-        message: `Base prices are too high: the ${openSlots} cheapest players cost ${minimumSpend} points, more than the ${totalPurse} points across all purses.`,
-      })
-    }
+  // Every player must be sold, so the squads must have room for the whole pool and the
+  // purses must cover every base price.
+  const auctionPlayers = players.filter((player) => !player.isIconic)
+  const places = settings.teamCount * (settings.maxSquadSize - 1)
+  if (auctionPlayers.length > places) {
+    issues.push({
+      area: 'players',
+      message: `${auctionPlayers.length} players are up for auction, but squads of ${settings.maxSquadSize} have room for ${places}. Raise the maximum squad or remove ${auctionPlayers.length - places}.`,
+    })
+  }
+  const totalBase = auctionPlayers.reduce(
+    (sum, player) => sum + resolveBasePrice(player, settings, sets).price,
+    0,
+  )
+  const totalPurse = settings.teamCount * settings.budgetPerTeam
+  if (totalBase > totalPurse) {
+    issues.push({
+      area: 'players',
+      message: `Base prices are too high: all auction players together cost ${totalBase} points at base price, more than the ${totalPurse} points across all purses.`,
+    })
   }
 
   return issues

@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { TournamentCrest } from '../../components/common/TournamentCrest.tsx'
 import { inputClass } from '../../components/common/form.tsx'
-import { Jersey } from '../../components/cricket/Jersey.tsx'
 import { useAuctionStore, validCaptainPicks } from '../../stores/auctionStore.ts'
 import { useSetupStore } from '../../stores/setupStore.ts'
 import {
+  allocateByDraw,
   bidProblem,
-  blocksOthers,
+  describeHold,
+  fairShareHold,
   buildRoundOrder,
   lowestBasePrice,
   maxBid,
@@ -17,6 +18,7 @@ import { resolveBasePrice } from '../../utils/setupReadiness.ts'
 import { ActivityLog } from './ActivityLog.tsx'
 import { AuctionPlayerCard } from './AuctionPlayerCard.tsx'
 import { AuctionSummary } from './AuctionSummary.tsx'
+import { LeaderPanel } from './LeaderPanel.tsx'
 import { SoldOverlay } from './SoldOverlay.tsx'
 import { TeamBidRow } from './TeamBidRow.tsx'
 
@@ -72,18 +74,18 @@ export function LiveAuctionPage({ onBack }: LiveAuctionPageProps) {
 
   const customAmount = customText.trim() === '' ? null : Number(customText)
   const bidAmount = customAmount ?? nextBidAmount(bids, basePrice, settings.bidIncrement)
-  // Round 1 unsold players can come back in round 2; round 2 unsold players cannot.
-  const playersLeftAfterThis =
-    Math.max(0, progress.queue.length - 1) + (progress.round === 1 ? progress.unsold.length : 0)
+  // Unsold players come back next round, so they still count as available.
+  const playersLeftAfterThis = Math.max(0, progress.queue.length - 1) + progress.unsold.length
   const rows = standings.map((standing) => {
     const cap = maxBid(standing, reservePrice)
-    const reserved = blocksOthers(standing, standings, playersLeftAfterThis)
+    const hold = fairShareHold(standing, standings, playersLeftAfterThis)
     return {
       standing,
       cap,
       problem: current
-        ? bidProblem(standing, bidAmount, bids, basePrice, cap, reserved)
+        ? bidProblem(standing, bidAmount, bids, basePrice, cap, hold !== null)
         : 'No player',
+      holdNote: hold ? describeHold(hold, settings.minSquadSize) : null,
     }
   })
 
@@ -91,10 +93,11 @@ export function LiveAuctionPage({ onBack }: LiveAuctionPageProps) {
     ? 'intro'
     : progress.queue.length > 0
       ? 'bidding'
-      : !progress.finished && progress.round === 1 && progress.unsold.length > 0
+      : progress.unsold.length > 0
         ? 'round-end'
         : 'complete'
   const noBuyers = standings.every((standing) => standing.full)
+  const soldThisRound = progress.sales.filter((sale) => sale.round === progress.round).length
 
   function bid(index: number) {
     const row = rows[index]
@@ -160,7 +163,8 @@ export function LiveAuctionPage({ onBack }: LiveAuctionPageProps) {
           </h1>
           <p className="mt-1 text-[1.4vh] tracking-[0.2em] text-white/55 uppercase">
             Round {progress.round}
-            {currentSet && ` · Set ${setIndex + 1} of ${sets.length}: ${currentSet.name}`} &middot;{' '}
+            {currentSet &&
+              ` · Set ${setIndex + 1} of ${sets.length}: ${currentSet.name}`} &middot;{' '}
             {progress.sales.length} of {auctionPool.length} sold
           </p>
         </div>
@@ -178,17 +182,26 @@ export function LiveAuctionPage({ onBack }: LiveAuctionPageProps) {
       </header>
 
       {/* Stage and teams */}
-      <main className="relative z-10 grid min-h-0 flex-1 grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] gap-[1.5vw] px-[2vw] py-[2vh]">
+      <main
+        className={`relative z-10 grid min-h-0 flex-1 grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] gap-[1.5vw] px-[2vw] ${
+          phase === 'complete' ? 'pt-[2vh] pb-[4vh]' : 'py-[2vh]'
+        }`}
+      >
         {phase === 'complete' ? (
           <section className="col-span-2 flex min-h-0 flex-col">
-            <p className="mb-[1.5vh] font-display text-[4.5vh] leading-none font-bold uppercase">
+            <p className="mb-[1.5vh] font-display text-[4vh] leading-none font-bold uppercase">
               Auction <span className="text-gold-300">complete</span>
+              <span className="ml-4 align-middle text-[1.6vh] font-normal tracking-[0.3em] text-white/50">
+                Final squads
+              </span>
             </p>
             <div className="min-h-0 flex-1">
               <AuctionSummary
                 standings={standings}
                 players={playerById}
-                unsold={progress.unsold.map((id) => playerById.get(id)).filter((p) => p !== undefined)}
+                unsold={progress.unsold
+                  .map((id) => playerById.get(id))
+                  .filter((p) => p !== undefined)}
                 settings={settings}
               />
             </div>
@@ -207,32 +220,11 @@ export function LiveAuctionPage({ onBack }: LiveAuctionPageProps) {
                     />
                   </div>
                   <div className="flex min-w-0 flex-1 flex-col">
-                    <p className="text-[1.5vh] tracking-[0.3em] text-white/50 uppercase">
-                      {highest ? 'Current bid' : 'Opening bid'}
-                    </p>
-                    <p
-                      key={highest?.amount ?? 'base'}
-                      className="draw-reveal font-display text-[min(8vw,12vh)] leading-none font-bold text-gold-300 tabular-nums"
-                    >
-                      {highest?.amount ?? basePrice}
-                    </p>
-                    <div className="mt-[1vh] flex h-[7vh] items-center gap-3">
-                      {leadingTeam ? (
-                        <>
-                          <Jersey colour={leadingTeam.colour} mark="" className="h-full w-auto" />
-                          <p className="font-display text-[min(2.4vw,3.4vh)] leading-none font-bold uppercase">
-                            <span style={{ color: leadingTeam.colour }}>{leadingTeam.name}</span>
-                            <span className="block text-[1.5vh] font-normal tracking-[0.2em] text-white/50">
-                              leads with {bids.length} {bids.length === 1 ? 'bid' : 'bids'} so far
-                            </span>
-                          </p>
-                        </>
-                      ) : (
-                        <p className="text-[1.8vh] text-white/55">
-                          No bids yet. Bidding opens at the base price of {basePrice}.
-                        </p>
-                      )}
-                    </div>
+                    <LeaderPanel
+                      team={leadingTeam}
+                      amount={highest?.amount ?? basePrice}
+                      bidCount={bids.length}
+                    />
 
                     {bids.length > 0 && (
                       <ol className="mt-[1vh] flex flex-wrap gap-1.5">
@@ -301,30 +293,43 @@ export function LiveAuctionPage({ onBack }: LiveAuctionPageProps) {
               ) : phase === 'round-end' ? (
                 <div className="flex flex-1 flex-col items-center justify-center text-center">
                   <p className="font-display text-[5vh] leading-none font-bold uppercase">
-                    Round 1 complete
+                    Round {progress.round} complete
                   </p>
-                  <p className="mt-[1.5vh] text-[2vh] text-white/70">
+                  <p className="mt-[1.5vh] max-w-[90%] text-[2vh] text-white/70">
                     {progress.unsold.length} {progress.unsold.length === 1 ? 'player' : 'players'}{' '}
-                    went unsold:{' '}
+                    still to be sold:{' '}
                     {progress.unsold.map((id) => playerById.get(id)?.name).join(', ')}
                   </p>
+                  {soldThisRound === 0 && (
+                    <p className="mt-[1.5vh] max-w-[90%] rounded-xl border border-amber-300/30 bg-amber-300/10 px-4 py-2 text-[1.7vh] text-amber-100">
+                      Nobody bid in round {progress.round}. Run another round, or allocate the
+                      remaining players by draw: each goes at base price to a random team with
+                      room, teams below the minimum squad first.
+                    </p>
+                  )}
                   <div className="mt-[3vh] flex gap-3">
                     <button
                       type="button"
                       onClick={() =>
-                        auction().startSecondRound(buildRoundOrder(progress.unsold, players, sets))
+                        auction().startNextRound(buildRoundOrder(progress.unsold, players, sets))
                       }
                       className="rounded-full bg-gold-400 px-8 py-3 font-display text-[2.6vh] font-semibold tracking-wider text-night-950 uppercase transition hover:bg-gold-300"
                     >
-                      Start round 2
+                      Start round {progress.round + 1}
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => auction().finishAuction()}
-                      className="rounded-full border border-white/20 px-6 py-3 text-white/80 transition hover:bg-white/10"
-                    >
-                      Finish without round 2
-                    </button>
+                    {soldThisRound === 0 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          auction().allocateByDraw(
+                            allocateByDraw(progress.unsold, standings, players, sets, settings),
+                          )
+                        }
+                        className="rounded-full border-2 border-gold-400 px-6 py-3 font-display text-[2.2vh] font-semibold tracking-wider text-gold-300 uppercase transition hover:bg-gold-400/10"
+                      >
+                        Allocate by draw
+                      </button>
+                    )}
                   </div>
                 </div>
               ) : (
@@ -374,7 +379,7 @@ export function LiveAuctionPage({ onBack }: LiveAuctionPageProps) {
                   Every squad is full. Mark the remaining players unsold.
                 </p>
               )}
-              {rows.map(({ standing, cap, problem }, index) => (
+              {rows.map(({ standing, cap, problem, holdNote }, index) => (
                 <TeamBidRow
                   key={standing.team.id}
                   standing={standing}
@@ -383,6 +388,7 @@ export function LiveAuctionPage({ onBack }: LiveAuctionPageProps) {
                   cap={cap}
                   amount={phase === 'bidding' ? bidAmount : null}
                   problem={problem}
+                  holdNote={phase === 'bidding' && problem === 'Held for others' ? holdNote : null}
                   leading={highest?.teamId === standing.team.id}
                   canBid={phase === 'bidding'}
                   onBid={() => bid(index)}
@@ -393,43 +399,47 @@ export function LiveAuctionPage({ onBack }: LiveAuctionPageProps) {
         )}
       </main>
 
-      {/* Up next and activity */}
-      <footer className="relative z-10 grid h-[17vh] shrink-0 grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] gap-[1.5vw] px-[2vw] pb-[2.5vh]">
-        <div className="min-h-0 rounded-2xl border border-white/10 bg-night-900/50 px-4 py-[1vh]">
-          <p className="text-[1.3vh] tracking-[0.25em] text-white/45 uppercase">
-            Up next{bids.length === 0 && upNext.length > 0 && ' · tap to bring up now'}
-          </p>
-          <ol className="mt-[0.8vh] flex flex-wrap gap-2">
-            {upNext.length === 0 && <li className="text-[1.5vh] text-white/40">No one waiting.</li>}
-            {upNext.map((id) => {
-              const player = playerById.get(id)
-              if (!player) return null
-              return (
-                <li key={id}>
-                  <button
-                    type="button"
-                    onClick={() => auction().bringUp(id)}
-                    disabled={bids.length > 0}
-                    className="rounded-lg border border-white/10 bg-night-950/60 px-2.5 py-1 text-left text-[1.5vh] transition enabled:hover:border-gold-400/60 disabled:cursor-default"
-                  >
-                    <span className="block font-semibold">{player.name}</span>
-                    <span className="block text-[1.2vh] text-white/45">
-                      {setById.get(player.setId ?? '')?.name} · base{' '}
-                      {resolveBasePrice(player, settings, sets).price}
-                    </span>
-                  </button>
-                </li>
-              )
-            })}
-          </ol>
-        </div>
-        <div className="min-h-0 overflow-hidden rounded-2xl border border-white/10 bg-night-900/50 px-4 py-[1vh]">
-          <p className="text-[1.3vh] tracking-[0.25em] text-white/45 uppercase">Activity</p>
-          <div className="mt-[0.8vh]">
-            <ActivityLog log={log} players={playerById} teams={teamById} limit={5} />
+      {/* Up next and activity; hidden at the end so the final squads get the room */}
+      {phase !== 'complete' && (
+        <footer className="relative z-10 grid h-[17vh] shrink-0 grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] gap-[1.5vw] px-[2vw] pb-[2.5vh]">
+          <div className="min-h-0 rounded-2xl border border-white/10 bg-night-900/50 px-4 py-[1vh]">
+            <p className="text-[1.3vh] tracking-[0.25em] text-white/45 uppercase">
+              Up next{bids.length === 0 && upNext.length > 0 && ' · tap to bring up now'}
+            </p>
+            <ol className="mt-[0.8vh] flex flex-wrap gap-2">
+              {upNext.length === 0 && (
+                <li className="text-[1.5vh] text-white/40">No one waiting.</li>
+              )}
+              {upNext.map((id) => {
+                const player = playerById.get(id)
+                if (!player) return null
+                return (
+                  <li key={id}>
+                    <button
+                      type="button"
+                      onClick={() => auction().bringUp(id)}
+                      disabled={bids.length > 0}
+                      className="rounded-lg border border-white/10 bg-night-950/60 px-2.5 py-1 text-left text-[1.5vh] transition enabled:hover:border-gold-400/60 disabled:cursor-default"
+                    >
+                      <span className="block font-semibold">{player.name}</span>
+                      <span className="block text-[1.2vh] text-white/45">
+                        {setById.get(player.setId ?? '')?.name} · base{' '}
+                        {resolveBasePrice(player, settings, sets).price}
+                      </span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ol>
           </div>
-        </div>
-      </footer>
+          <div className="min-h-0 overflow-hidden rounded-2xl border border-white/10 bg-night-900/50 px-4 py-[1vh]">
+            <p className="text-[1.3vh] tracking-[0.25em] text-white/45 uppercase">Activity</p>
+            <div className="mt-[0.8vh]">
+              <ActivityLog log={log} players={playerById} teams={teamById} limit={5} />
+            </div>
+          </div>
+        </footer>
+      )}
 
       <div className="absolute bottom-[0.6vh] left-[2vw] z-10 flex items-center gap-4 text-[1.2vh] text-white/35">
         <button type="button" onClick={onBack} className="hover:text-white">
@@ -449,24 +459,27 @@ export function LiveAuctionPage({ onBack }: LiveAuctionPageProps) {
               >
                 Reset auction
               </button>
-              <button type="button" onClick={() => setConfirmReset(false)} className="hover:text-white">
+              <button
+                type="button"
+                onClick={() => setConfirmReset(false)}
+                className="hover:text-white"
+              >
                 Keep
               </button>
             </span>
           ) : (
-            <button type="button" onClick={() => setConfirmReset(true)} className="hover:text-white">
+            <button
+              type="button"
+              onClick={() => setConfirmReset(true)}
+              className="hover:text-white"
+            >
               Reset auction
             </button>
           ))}
       </div>
 
       {sold && soldPlayer && soldTeam && (
-        <SoldOverlay
-          player={soldPlayer}
-          team={soldTeam}
-          price={sold.price}
-          onClose={closeSold}
-        />
+        <SoldOverlay player={soldPlayer} team={soldTeam} price={sold.price} onClose={closeSold} />
       )}
     </div>
   )

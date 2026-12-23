@@ -1,6 +1,6 @@
-import type { Bid, CaptainPick, Sale } from '../stores/auctionStore.ts'
+import type { Allocation, Bid, CaptainPick, Sale } from '../stores/auctionStore.ts'
 import type { Player, PlayerSet, Team, TournamentSettings } from '../types/tournament.ts'
-import { shuffle } from './random.ts'
+import { randomIndex, shuffle } from './random.ts'
 import { resolveBasePrice } from './setupReadiness.ts'
 
 export interface TeamStanding {
@@ -49,18 +49,35 @@ export function maxBid(standing: TeamStanding, reservePrice: number): number {
   return standing.remaining - stillNeeded * reservePrice
 }
 
+export interface FairShareHold {
+  // Teams still short of the minimum squad, with how many each needs.
+  waiting: { team: Team; needs: number }[]
+  needed: number
+  left: number
+}
+
 // Fair share: a team that has reached its minimum squad may only keep buying while enough
-// players remain for every other team to reach theirs.
-export function blocksOthers(
+// players remain for every other team to reach theirs. Returns why it is held, or null.
+export function fairShareHold(
   standing: TeamStanding,
   standings: TeamStanding[],
   playersLeftAfterThis: number,
-): boolean {
-  if (standing.neededForMinimum > 0) return false
-  const othersNeed = standings
-    .filter((other) => other.team.id !== standing.team.id)
-    .reduce((sum, other) => sum + other.neededForMinimum, 0)
-  return playersLeftAfterThis < othersNeed
+): FairShareHold | null {
+  if (standing.neededForMinimum > 0) return null
+  const waiting = standings
+    .filter((other) => other.team.id !== standing.team.id && other.neededForMinimum > 0)
+    .map((other) => ({ team: other.team, needs: other.neededForMinimum }))
+  const needed = waiting.reduce((sum, item) => sum + item.needs, 0)
+  return playersLeftAfterThis < needed ? { waiting, needed, left: playersLeftAfterThis } : null
+}
+
+// "Team 2 and Team 3 need 4 more players to reach 6; 3 left after this one."
+export function describeHold(hold: FairShareHold, minSquadSize: number): string {
+  const names = hold.waiting.map((item) => item.team.name)
+  const who = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]
+  return `${who} ${names.length > 1 ? 'need' : 'needs'} ${hold.needed} more ${
+    hold.needed === 1 ? 'player' : 'players'
+  } to reach ${minSquadSize}; ${hold.left} left after this one.`
 }
 
 export function lowestBasePrice(
@@ -94,7 +111,7 @@ export function bidProblem(
   const highest = bids.at(-1)
   if (standing.full) return 'Squad full'
   if (highest?.teamId === standing.team.id) return 'Leading'
-  if (reservedForOthers) return 'Others need players'
+  if (reservedForOthers) return 'Held for others'
   if (!Number.isInteger(amount) || amount < 1) return 'Enter a whole number'
   if (!highest && amount < basePrice) return `Opens at ${basePrice}`
   if (highest && amount <= highest.amount) return `Must beat ${highest.amount}`
@@ -113,4 +130,42 @@ export function buildRoundOrder(playerIds: string[], players: Player[], sets: Pl
     playerIds.filter((id) => !known.has(playerById.get(id)?.setId ?? '')),
   )
   return [...bySet.flat(), ...withoutSet]
+}
+
+// Plan Q1: after a round in which nobody bid, each remaining player goes at base price to a
+// team drawn at random. Teams below the minimum squad are drawn first; a team must have room
+// and be able to pay while keeping its reserve. Players nobody can take stay unsold.
+export function allocateByDraw(
+  playerIds: string[],
+  standings: TeamStanding[],
+  players: Player[],
+  sets: PlayerSet[],
+  settings: TournamentSettings,
+): Allocation[] {
+  const playerById = new Map(players.map((player) => [player.id, player]))
+  const order = buildRoundOrder(playerIds, players, sets)
+  const teams = standings.map((standing) => ({ ...standing }))
+  const allocations: Allocation[] = []
+
+  order.forEach((playerId, index) => {
+    const player = playerById.get(playerId)
+    if (!player) return
+    const price = resolveBasePrice(player, settings, sets).price
+    const reserve = lowestBasePrice(order.slice(index + 1), players, sets, settings)
+    const withRoom = teams.filter((team) => !team.full && team.remaining >= price)
+    const affordable = withRoom.filter((team) => maxBid(team, reserve) >= price)
+    const pool = affordable.length > 0 ? affordable : withRoom
+    const short = pool.filter((team) => team.neededForMinimum > 0)
+    const candidates = short.length > 0 ? short : pool
+    if (candidates.length === 0) return
+
+    const team = candidates[randomIndex(candidates.length)]
+    allocations.push({ playerId, teamId: team.team.id, price })
+    team.remaining -= price
+    team.squadSize += 1
+    team.full = team.squadSize >= settings.maxSquadSize
+    team.neededForMinimum = Math.max(0, settings.minSquadSize - team.squadSize)
+  })
+
+  return allocations
 }

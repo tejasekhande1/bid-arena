@@ -28,7 +28,12 @@ export function ActivityLog({ log, players, teams, limit }: ActivityLogProps) {
       case 'start':
         return <>Round 1 started with {item.count} players</>
       case 'round':
-        return <>Round 2 started with {item.count} unsold players</>
+        return (
+          <>
+            Round {item.round} started with {item.count} unsold{' '}
+            {item.count === 1 ? 'player' : 'players'}
+          </>
+        )
       case 'bid':
         return (
           <>
@@ -48,8 +53,13 @@ export function ActivityLog({ log, players, teams, limit }: ActivityLogProps) {
         return <>Skipped {name(item.playerId)}, moved to the end</>
       case 'pick':
         return <>Brought up {name(item.playerId)}</>
-      case 'finish':
-        return <>Auction finished, {item.count} unsold</>
+      case 'allocated':
+        return (
+          <>
+            <b className="text-gold-300">Drawn</b> {name(item.playerId)} to {teamName} at{' '}
+            <b className="text-white">{item.amount}</b>
+          </>
+        )
       case 'undo':
         return <span className="text-amber-300">Undid the {item.note}</span>
     }

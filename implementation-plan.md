@@ -88,9 +88,10 @@ All values are editable in Settings. None are hard-coded.
 - **R4.3** Per-team bid buttons using the configured increment; optional custom bid entry by the auctioneer.
 - **R4.4** A bid is valid only if it exceeds the current bid, the team can afford it, and the team is below its maximum squad.
 - **R4.5** The player is assigned and the amount deducted only when the auctioneer confirms the sale.
-- **R4.6** Support Sold, Unsold, skip to next player, a second round for unsold players, and undo last action.
+- **R4.6** Support Sold, Unsold, skip to next player, repeated rounds for unsold players, and undo last action.
+- **R4.9** Every player must be sold. Unsold players come back in the next round, round after round, until all are sold. After a round with no sales at all, the auctioneer can allocate the remaining players by draw instead (see Q1). Setup blocks the auction when the squads cannot hold every pool player or the purses cannot cover every base price.
 - **R4.7** Keep a timestamped activity and bidding history.
-- **R4.8** *Built:* the auction screen shows the player on the block as a trading card with the current bid, leading team and bid history; each team row shows purse, squad, its highest allowed bid and a bid button. Keys: 1 to 9 bid for that team, S sold, U unsold, N skip, Ctrl+Z undo. A sale shows a full-screen SOLD moment. Round 1 ends with a choice of Start round 2 or Finish; the auction ends with a squad summary.
+- **R4.8** *Built:* the auction screen shows the player on the block as a trading card with the current bid, leading team and bid history; each team row shows purse, squad, its highest allowed bid and a bid button. Keys: 1 to 9 bid for that team, S sold, U unsold, N skip, Ctrl+Z undo. A sale shows a full-screen SOLD moment. Each round ends with Start next round (and Allocate by draw after a round with no sales); the auction ends with a squad summary once every player is sold.
 
 ### 3.5 Team squads and results
 
@@ -111,10 +112,10 @@ All values are editable in Settings. None are hard-coded.
 | Squad limit | A team at its maximum squad cannot bid. |
 | Unique ownership | A player can be sold to one team only. |
 | Sale confirmation | No budget deduction or player assignment until the auctioneer confirms. |
-| Unsold players | Unsold players stay available for a later round. |
+| Unsold players | Built: they come back in the next round until sold. The auction ends only when every player is sold. |
 | Undo | The last action can be reversed, including budget and squad changes. |
 | Reserve budget | Built, always on: a team's highest bid leaves enough to make its remaining minimum buys at the cheapest base price left in the pool. See Q2. |
-| Fair share | Built, added during the build: a team that has reached its minimum squad may only keep buying while enough players remain for every other team to reach theirs. Without it, a test run ended 8 / 8 / 8 / 3. |
+| Fair share | Built, added during the build: a team that has reached its minimum squad may only keep buying while enough players remain for every other team to reach theirs. Without it, a test run ended 8 / 8 / 8 / 3. A held team's button reads "Held for others" and its row explains why, for example "Team 2 and Team 3 need 4 more players to reach 6; 3 left after this one." |
 
 ## 5. Technical architecture
 
@@ -182,7 +183,7 @@ LocalStorage belongs to one browser profile on one laptop and does not sync anyw
 - [ ] Bid from a team at its squad limit; rejected.
 - [ ] Sell the same player twice; prevented.
 - [ ] Undo a confirmed sale; player status, team budget and squad are restored.
-- [ ] Unsold players and the second round work.
+- [ ] Unsold players come back round after round; allocation by draw places the rest after a round with no bids.
 - [ ] Export JSON, clear data, import the backup; everything is recovered.
 - [ ] Run at projector resolution; key text is readable from the back of the room.
 
@@ -203,9 +204,9 @@ Each question has a proposed default. Unless someone objects, development goes a
 
 ### Auction rules
 
-**Q1. What happens to players still unsold after the second round?**
+**Q1. What happens to players nobody wants?** *Decided: every player must be sold.*
 Each team must buy at least 5 players (squad of 6 with the captain), so 4 teams need 20 from the pool and can take up to 28. With 28 players the pool is 24, which leaves 4 spare above the minimum. A team can still end below 6 if it stops bidding while players go unsold.
-*Proposed default:* leftover players go at base price to teams below the minimum squad, assigned by draw. Players left once every team has reached its minimum stay unsold.
+*Built:* unsold players return in the next round, with no limit on rounds. If a round ends with no sales at all, the auctioneer may instead allocate the remaining players by draw: each goes at base price to a random team that has room and can pay while keeping its reserve, teams below the minimum squad first. Drawn players are marked "draw" on the final squads and logged, and the allocation can be undone. Setup checks that the squads can hold every pool player and the purses cover every base price, so the draw always has a home for each player.
 
 **Q2. Should the reserve-budget rule be mandatory?**
 Without it, a team can spend 980 points on two players and be unable to make its other three minimum buys. The maximum bid for a team is: remaining budget minus (minimum buys still needed after this purchase × base price). Buys beyond the minimum squad need no reserve. Because base prices differ per player, the reserve uses the lowest base price among players still in the pool. If that is 50, a team's first purchase is capped at 1,000 − 4 × 50 = **800 points**.

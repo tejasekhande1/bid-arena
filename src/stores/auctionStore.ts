@@ -21,7 +21,9 @@ export interface Sale {
   playerId: string
   teamId: string
   price: number
-  round: 1 | 2
+  round: number
+  // True when the player was placed by draw after a round with no bids (plan Q1).
+  allocated?: boolean
   at: string
 }
 
@@ -33,7 +35,7 @@ export type LogKind =
   | 'skip'
   | 'pick'
   | 'round'
-  | 'finish'
+  | 'allocated'
   | 'undo'
 
 export interface LogEntry {
@@ -44,21 +46,20 @@ export interface LogEntry {
   teamId?: string
   amount?: number
   count?: number
+  round?: number
   note?: string
 }
 
 export interface AuctionProgress {
   started: boolean
-  round: 1 | 2
+  round: number
   // Players still to come up this round; queue[0] is the player on the block.
   queue: string[]
   // Bids on the player on the block, oldest first.
   bids: Bid[]
   sales: Sale[]
-  // Players passed in the current round.
+  // Players passed in the current round; they come back next round until sold.
   unsold: string[]
-  // Set when the auctioneer ends the auction without another round.
-  finished: boolean
 }
 
 const EMPTY_PROGRESS: AuctionProgress = {
@@ -68,7 +69,6 @@ const EMPTY_PROGRESS: AuctionProgress = {
   bids: [],
   sales: [],
   unsold: [],
-  finished: false,
 }
 
 const UNDO_LIMIT = 100
@@ -76,6 +76,12 @@ const UNDO_LIMIT = 100
 interface UndoStep {
   progress: AuctionProgress
   label: string
+}
+
+export interface Allocation {
+  playerId: string
+  teamId: string
+  price: number
 }
 
 interface AuctionState {
@@ -91,8 +97,8 @@ interface AuctionState {
   markUnsold: () => void
   skip: () => void
   bringUp: (playerId: string) => void
-  startSecondRound: (order: string[]) => void
-  finishAuction: () => void
+  startNextRound: (order: string[]) => void
+  allocateByDraw: (assignments: Allocation[]) => void
   undo: () => void
   resetAuction: () => void
 }
@@ -110,12 +116,12 @@ export const useAuctionStore = create<AuctionState>()(
     (set, get) => {
       // Every auction action saves the previous progress first, so Undo can restore it
       // exactly, budgets and squads included (plan R4.6, Q12).
-      function commit(label: string, next: AuctionProgress, logged: LogEntry) {
+      function commit(label: string, next: AuctionProgress, logged: LogEntry | LogEntry[]) {
         const { progress, undoStack, log } = get()
         set({
           progress: next,
           undoStack: [...undoStack, { progress, label }].slice(-UNDO_LIMIT),
-          log: [...log, logged],
+          log: [...log, ...(Array.isArray(logged) ? logged : [logged])],
         })
       }
 
@@ -213,23 +219,39 @@ export const useAuctionStore = create<AuctionState>()(
           )
         },
 
-        startSecondRound: (order) => {
+        // Unsold players come back round after round until every one is sold.
+        startNextRound: (order) => {
           const { progress } = get()
-          if (progress.round !== 1 || progress.queue.length > 0 || order.length === 0) return
+          if (progress.queue.length > 0 || order.length === 0) return
+          const round = progress.round + 1
           commit(
-            'start of round 2',
-            { ...progress, round: 2, queue: order, bids: [], unsold: [] },
-            entry('round', { count: order.length }),
+            `start of round ${round}`,
+            { ...progress, round, queue: order, bids: [], unsold: [] },
+            entry('round', { count: order.length, round }),
           )
         },
 
-        finishAuction: () => {
+        // After a round with no sales: place the remaining players by draw at base price.
+        allocateByDraw: (assignments) => {
           const { progress } = get()
-          if (progress.finished || progress.queue.length > 0) return
+          if (progress.queue.length > 0 || assignments.length === 0) return
+          const placed = new Set(assignments.map((item) => item.playerId))
           commit(
-            'end of the auction',
-            { ...progress, finished: true },
-            entry('finish', { count: progress.unsold.length }),
+            'allocation by draw',
+            {
+              ...progress,
+              unsold: progress.unsold.filter((id) => !placed.has(id)),
+              sales: [
+                ...progress.sales,
+                ...assignments.map((item) => ({
+                  ...item,
+                  round: progress.round,
+                  allocated: true,
+                  at: now(),
+                })),
+              ],
+            },
+            assignments.map((item) => entry('allocated', { ...item, amount: item.price })),
           )
         },
 
@@ -250,14 +272,15 @@ export const useAuctionStore = create<AuctionState>()(
     },
     {
       name: 'npl-auction:auction',
-      version: 2,
-      // v2 adds bidding progress next to the captain picks.
-      migrate: (persisted) => ({
-        ...(persisted as object),
-        progress: EMPTY_PROGRESS,
-        undoStack: [],
-        log: [],
-      }),
+      version: 3,
+      migrate: (persisted, version) => {
+        const state = persisted as Record<string, unknown>
+        // v2 adds bidding progress next to the captain picks.
+        if (version < 2) return { ...state, progress: EMPTY_PROGRESS, undoStack: [], log: [] }
+        // v3 drops the "finished" flag: the auction ends only when every player is sold.
+        const { finished: _finished, ...progress } = state.progress as Record<string, unknown>
+        return { ...state, progress }
+      },
     },
   ),
 )

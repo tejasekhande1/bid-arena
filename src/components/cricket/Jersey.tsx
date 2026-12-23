@@ -1,3 +1,4 @@
+import { inkOn } from './colour.ts'
 import { useSvgId } from './svgId.ts'
 
 interface JerseyProps {
@@ -9,22 +10,13 @@ interface JerseyProps {
   className?: string
 }
 
-// Dark print on light shirts, white print on dark ones.
-function printColour(hex: string): string {
-  const value = hex.replace('#', '')
-  const full = value.length === 3 ? [...value].map((c) => c + c).join('') : value
-  const [r, g, b] = [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16) / 255)
-  const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b
-  return luminance > 0.6 ? '#0a1530' : '#ffffff'
-}
-
 const SHIRT =
   'M62 18 L40 26 L6 56 L26 88 L46 76 L46 186 C46 191 50 195 55 195 L145 195 C150 195 154 191 154 186 L154 76 L174 88 L194 56 L160 26 L138 18 C130 28 116 34 100 34 C84 34 70 28 62 18 Z'
 
 // A cricket shirt seen from the back.
 export function Jersey({ colour, name, mark, className }: JerseyProps) {
   const shade = useSvgId('jersey-shade')
-  const print = printColour(colour)
+  const print = inkOn(colour)
 
   return (
     <svg viewBox="0 0 200 200" className={className} aria-hidden="true">
