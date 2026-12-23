@@ -21,6 +21,7 @@ import { AuctionSummary } from './AuctionSummary.tsx'
 import { LeaderPanel } from './LeaderPanel.tsx'
 import { SoldOverlay } from './SoldOverlay.tsx'
 import { TeamBidRow } from './TeamBidRow.tsx'
+import { SetsRemaining } from './SetsRemaining.tsx'
 
 interface LiveAuctionPageProps {
   onBack: () => void
@@ -112,13 +113,23 @@ export function LiveAuctionPage({ onBack }: LiveAuctionPageProps) {
     setSold({ playerId: current.id, teamId: highest.teamId, price: highest.amount })
   }
 
+  // Index of the last player still waiting in the current player's set; 0 means none left.
+  const lastOfSet = current
+    ? progress.queue.findLastIndex((id) => playerById.get(id)?.setId === current.setId)
+    : 0
+  const canSkip = phase === 'bidding' && bids.length === 0 && lastOfSet > 0
+
+  function skip() {
+    if (canSkip) auction().skip(lastOfSet)
+  }
+
   // Stable, so the overlay's auto-close timer is not restarted on every render.
   const closeSold = useCallback(() => setSold(null), [])
 
   // Keyboard: 1 to 9 bid for that team, S sells, U unsold, N next (skip), Ctrl/Cmd+Z undo.
-  const handlers = useRef({ bid, sell })
+  const handlers = useRef({ bid, sell, skip })
   useEffect(() => {
-    handlers.current = { bid, sell }
+    handlers.current = { bid, sell, skip }
   })
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -134,7 +145,7 @@ export function LiveAuctionPage({ onBack }: LiveAuctionPageProps) {
       if (/^[1-9]$/.test(key)) handlers.current.bid(Number(key) - 1)
       else if (key === 's') handlers.current.sell()
       else if (key === 'u') auction().markUnsold()
-      else if (key === 'n') auction().skip()
+      else if (key === 'n') handlers.current.skip()
       else return
       event.preventDefault()
     }
@@ -148,7 +159,12 @@ export function LiveAuctionPage({ onBack }: LiveAuctionPageProps) {
     .map((word) => word[0]?.toUpperCase() ?? '')
     .join('')
   const setIndex = currentSet ? sets.indexOf(currentSet) : -1
-  const upNext = progress.queue.slice(1, 7)
+  // Counts only: the order within a round stays hidden from the room.
+  const remainingBySet = new Map<string, number>()
+  for (const id of progress.queue.slice(1)) {
+    const setId = playerById.get(id)?.setId ?? ''
+    remainingBySet.set(setId, (remainingBySet.get(setId) ?? 0) + 1)
+  }
   const soldPlayer = sold ? playerById.get(sold.playerId) : undefined
   const soldTeam = sold ? teamById.get(sold.teamId) : undefined
 
@@ -278,8 +294,13 @@ export function LiveAuctionPage({ onBack }: LiveAuctionPageProps) {
                       </button>
                       <button
                         type="button"
-                        onClick={() => auction().skip()}
-                        disabled={bids.length > 0 || progress.queue.length < 2}
+                        onClick={skip}
+                        disabled={!canSkip}
+                        title={
+                          bids.length === 0 && lastOfSet === 0
+                            ? 'Last player left in this set'
+                            : 'Moves this player to the end of the set'
+                        }
                         className={actionButton}
                       >
                         Skip for now
@@ -399,39 +420,15 @@ export function LiveAuctionPage({ onBack }: LiveAuctionPageProps) {
         )}
       </main>
 
-      {/* Up next and activity; hidden at the end so the final squads get the room */}
+      {/* Sets still to come and activity; hidden at the end so the final squads get the room */}
       {phase !== 'complete' && (
-        <footer className="relative z-10 grid h-[17vh] shrink-0 grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] gap-[1.5vw] px-[2vw] pb-[2.5vh]">
-          <div className="min-h-0 rounded-2xl border border-white/10 bg-night-900/50 px-4 py-[1vh]">
-            <p className="text-[1.3vh] tracking-[0.25em] text-white/45 uppercase">
-              Up next{bids.length === 0 && upNext.length > 0 && ' · tap to bring up now'}
-            </p>
-            <ol className="mt-[0.8vh] flex flex-wrap gap-2">
-              {upNext.length === 0 && (
-                <li className="text-[1.5vh] text-white/40">No one waiting.</li>
-              )}
-              {upNext.map((id) => {
-                const player = playerById.get(id)
-                if (!player) return null
-                return (
-                  <li key={id}>
-                    <button
-                      type="button"
-                      onClick={() => auction().bringUp(id)}
-                      disabled={bids.length > 0}
-                      className="rounded-lg border border-white/10 bg-night-950/60 px-2.5 py-1 text-left text-[1.5vh] transition enabled:hover:border-gold-400/60 disabled:cursor-default"
-                    >
-                      <span className="block font-semibold">{player.name}</span>
-                      <span className="block text-[1.2vh] text-white/45">
-                        {setById.get(player.setId ?? '')?.name} · base{' '}
-                        {resolveBasePrice(player, settings, sets).price}
-                      </span>
-                    </button>
-                  </li>
-                )
-              })}
-            </ol>
-          </div>
+        <footer className="relative z-10 grid h-[15vh] shrink-0 grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] gap-[1.5vw] px-[2vw] pb-[2.5vh]">
+          <SetsRemaining
+            sets={sets}
+            remaining={remainingBySet}
+            currentSetId={phase === 'bidding' ? (current?.setId ?? null) : null}
+            total={Math.max(0, progress.queue.length - 1)}
+          />
           <div className="min-h-0 overflow-hidden rounded-2xl border border-white/10 bg-night-900/50 px-4 py-[1vh]">
             <p className="text-[1.3vh] tracking-[0.25em] text-white/45 uppercase">Activity</p>
             <div className="mt-[0.8vh]">

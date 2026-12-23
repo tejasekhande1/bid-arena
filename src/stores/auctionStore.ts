@@ -95,8 +95,8 @@ interface AuctionState {
   placeBid: (teamId: string, amount: number) => void
   sell: () => void
   markUnsold: () => void
-  skip: () => void
-  bringUp: (playerId: string) => void
+  // Moves the player on the block to just after queue[lastOfSet], the last player of the same set.
+  skip: (lastOfSet: number) => void
   startNextRound: (order: string[]) => void
   allocateByDraw: (assignments: Allocation[]) => void
   undo: () => void
@@ -201,22 +201,14 @@ export const useAuctionStore = create<AuctionState>()(
           )
         },
 
-        skip: () => {
+        // Players stay in set order, so a skipped player goes to the end of their own set.
+        skip: (lastOfSet) => {
           const { progress } = get()
           const [playerId, ...rest] = progress.queue
-          if (!playerId || rest.length === 0 || progress.bids.length > 0) return
-          commit('skip', { ...progress, queue: [...rest, playerId] }, entry('skip', { playerId }))
-        },
-
-        bringUp: (playerId) => {
-          const { progress } = get()
-          if (progress.bids.length > 0 || progress.queue[0] === playerId) return
-          if (!progress.queue.includes(playerId)) return
-          commit(
-            'change of player',
-            { ...progress, queue: [playerId, ...progress.queue.filter((id) => id !== playerId)] },
-            entry('pick', { playerId }),
-          )
+          if (!playerId || progress.bids.length > 0) return
+          if (lastOfSet < 1 || lastOfSet >= progress.queue.length) return
+          const queue = [...rest.slice(0, lastOfSet), playerId, ...rest.slice(lastOfSet)]
+          commit('skip', { ...progress, queue }, entry('skip', { playerId }))
         },
 
         // Unsold players come back round after round until every one is sold.

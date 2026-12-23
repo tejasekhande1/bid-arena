@@ -50,8 +50,9 @@ export function ActivityLog({ log, players, teams, limit }: ActivityLogProps) {
       case 'unsold':
         return <>Unsold: {name(item.playerId)}</>
       case 'skip':
-        return <>Skipped {name(item.playerId)}, moved to the end</>
+        return <>Skipped {name(item.playerId)}, moved to the end of the set</>
       case 'pick':
+        // Kept for logs saved before bringing players forward was removed.
         return <>Brought up {name(item.playerId)}</>
       case 'allocated':
         return (

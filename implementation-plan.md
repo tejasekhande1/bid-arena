@@ -228,7 +228,7 @@ R1.2 makes it configurable, but R2.4 and R3.3 require exactly one captain per te
 *Proposed default:* iconic-player count always equals team count and is not edited separately.
 
 **Q7. In what order are players put up for auction?**
-*Built:* set by set, in the order on the Sets tab, random within each set (shuffled with the same unbiased generator when the round starts, and saved). The auctioneer can bring any upcoming player forward from Up next, or skip the current one to the end.
+*Built:* set by set, in the order on the Sets tab, random within each set (shuffled with the same unbiased generator when the round starts, and saved). The order stays hidden: the screen shows only how many players are left in each set, never who comes next, so teams cannot save their purse for a known player. The auctioneer can skip the current player to the end of their own set, so the set order always holds; the last player left in a set cannot be skipped.
 
 **Q8. How are player base prices decided?**
 Base price differs per player, so someone has to set each one before auction day. Base prices also eat into the purse: if they average 80 points, each team's six purchases cost at least 480 of its 1,000 points before any bidding starts.
