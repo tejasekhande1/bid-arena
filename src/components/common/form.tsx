@@ -33,14 +33,20 @@ export function Field({ label, hint, error, children }: FieldProps) {
 interface PanelProps {
   title: string
   description?: ReactNode
+  action?: ReactNode
   children: ReactNode
 }
 
-export function Panel({ title, description, children }: PanelProps) {
+export function Panel({ title, description, action, children }: PanelProps) {
   return (
     <section className="rounded-xl border border-white/10 bg-night-900/60 p-5">
-      <h2 className="text-base font-semibold">{title}</h2>
-      {description && <p className="mt-1 text-sm text-white/60">{description}</p>}
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h2 className="text-base font-semibold">{title}</h2>
+          {description && <p className="mt-1 text-sm text-white/60">{description}</p>}
+        </div>
+        {action}
+      </div>
       <div className="mt-4">{children}</div>
     </section>
   )
@@ -93,5 +99,51 @@ export function NumberField({ label, hint, value, min, max, onChange }: NumberFi
         onBlur={() => setDraft(String(value))}
       />
     </Field>
+  )
+}
+
+interface OptionalNumberInputProps {
+  value: number | null
+  onChange: (value: number | null) => void
+  placeholder: string
+  label: string
+  className?: string
+}
+
+// Empty means "not set" (null); only whole numbers of at least 1 are saved.
+export function OptionalNumberInput({
+  value,
+  onChange,
+  placeholder,
+  label,
+  className = '',
+}: OptionalNumberInputProps) {
+  const [draft, setDraft] = useState(value === null ? '' : String(value))
+  const [lastValue, setLastValue] = useState(value)
+  if (value !== lastValue) {
+    setLastValue(value)
+    setDraft(value === null ? '' : String(value))
+  }
+
+  const invalid = draft.trim() !== '' && !isAllowed(draft, 1)
+
+  return (
+    <input
+      type="number"
+      inputMode="numeric"
+      min={1}
+      value={draft}
+      placeholder={placeholder}
+      aria-label={label}
+      aria-invalid={invalid}
+      className={`${inputClass} ${invalid ? 'border-red-400/70!' : ''} ${className}`}
+      onChange={(event) => {
+        const next = event.target.value
+        setDraft(next)
+        if (next.trim() === '') onChange(null)
+        else if (isAllowed(next, 1)) onChange(Number(next))
+      }}
+      onBlur={() => setDraft(value === null ? '' : String(value))}
+    />
   )
 }

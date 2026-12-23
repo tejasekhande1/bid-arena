@@ -1,6 +1,6 @@
-import type { Player, Team, TournamentSettings } from '../types/tournament.ts'
+import type { Player, PlayerSet, Team, TournamentSettings } from '../types/tournament.ts'
 
-export const SETUP_AREAS = ['tournament', 'teams', 'players'] as const
+export const SETUP_AREAS = ['tournament', 'teams', 'sets', 'players'] as const
 
 export type SetupArea = (typeof SETUP_AREAS)[number]
 
@@ -12,6 +12,7 @@ export interface SetupIssue {
 interface SetupSnapshot {
   settings: TournamentSettings
   teams: Team[]
+  sets: PlayerSet[]
   players: Player[]
 }
 
@@ -25,12 +26,34 @@ export function purchaseRange(settings: TournamentSettings): { min: number; max:
   return { min: settings.minSquadSize - 1, max: settings.maxSquadSize - 1 }
 }
 
-export function effectiveBasePrice(player: Player, settings: TournamentSettings): number {
-  return player.basePrice ?? settings.defaultBasePrice
+export type BasePriceSource = 'player' | 'set' | 'default'
+
+// A player's own base price wins, then their set's, then the tournament default.
+export function resolveBasePrice(
+  player: Player,
+  settings: TournamentSettings,
+  sets: PlayerSet[],
+): { price: number; source: BasePriceSource } {
+  if (player.basePrice !== null) return { price: player.basePrice, source: 'player' }
+  const setPrice = sets.find((item) => item.id === player.setId)?.basePrice ?? null
+  if (setPrice !== null) return { price: setPrice, source: 'set' }
+  return { price: settings.defaultBasePrice, source: 'default' }
+}
+
+function countDuplicates(names: string[]): string[] {
+  const seen = new Set<string>()
+  const duplicates = new Set<string>()
+  for (const name of names) {
+    const key = name.trim().toLowerCase()
+    if (!key) continue
+    if (seen.has(key)) duplicates.add(name.trim())
+    seen.add(key)
+  }
+  return [...duplicates]
 }
 
 // Everything that must be true before Start Auction opens the captain draw (plan R1.3).
-export function getSetupIssues({ settings, teams, players }: SetupSnapshot): SetupIssue[] {
+export function getSetupIssues({ settings, teams, sets, players }: SetupSnapshot): SetupIssue[] {
   const issues: SetupIssue[] = []
 
   if (!settings.tournamentName.trim()) {
@@ -45,14 +68,22 @@ export function getSetupIssues({ settings, teams, players }: SetupSnapshot): Set
     })
   }
 
-  const seenNames = new Set<string>()
-  for (const team of teams) {
-    const key = team.name.trim().toLowerCase()
-    if (!key) continue
-    if (seenNames.has(key)) {
-      issues.push({ area: 'teams', message: `Two teams are both called ${team.name.trim()}.` })
-    }
-    seenNames.add(key)
+  for (const name of countDuplicates(teams.map((team) => team.name))) {
+    issues.push({ area: 'teams', message: `Two teams are both called ${name}.` })
+  }
+
+  if (sets.length === 0) {
+    issues.push({ area: 'sets', message: 'Add at least one player set.' })
+  }
+  const unnamedSets = sets.filter((item) => !item.name.trim()).length
+  if (unnamedSets > 0) {
+    issues.push({
+      area: 'sets',
+      message: `${unnamedSets} ${unnamedSets === 1 ? 'set has' : 'sets have'} no name.`,
+    })
+  }
+  for (const name of countDuplicates(sets.map((item) => item.name))) {
+    issues.push({ area: 'sets', message: `Two sets are both called ${name}.` })
   }
 
   const needed = minimumPlayers(settings)
@@ -71,12 +102,23 @@ export function getSetupIssues({ settings, teams, players }: SetupSnapshot): Set
     })
   }
 
+  const setIds = new Set(sets.map((item) => item.id))
+  const withoutSet = players.filter(
+    (player) => !player.isIconic && (player.setId === null || !setIds.has(player.setId)),
+  ).length
+  if (withoutSet > 0) {
+    issues.push({
+      area: 'players',
+      message: `${withoutSet} ${withoutSet === 1 ? 'player is' : 'players are'} not in a set.`,
+    })
+  }
+
   // Every team must be able to make its minimum buys: the cheapest players
   // for all minimum slots must fit inside the combined purses.
   const openSlots = settings.teamCount * purchaseRange(settings).min
   const auctionPrices = players
     .filter((player) => !player.isIconic)
-    .map((player) => effectiveBasePrice(player, settings))
+    .map((player) => resolveBasePrice(player, settings, sets).price)
     .sort((a, b) => a - b)
   if (auctionPrices.length >= openSlots) {
     const minimumSpend = auctionPrices.slice(0, openSlots).reduce((sum, price) => sum + price, 0)

@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { Panel, inputClass, secondaryButtonClass } from '../../components/common/form.tsx'
 import { PLAYER_ROLES } from '../../config/defaults.ts'
-import { useSetupStore } from '../../stores/setupStore.ts'
+import { setForRole, useSetupStore } from '../../stores/setupStore.ts'
 import type { PlayerRole } from '../../types/tournament.ts'
-import { effectiveBasePrice, minimumPlayers } from '../../utils/setupReadiness.ts'
+import { minimumPlayers, resolveBasePrice } from '../../utils/setupReadiness.ts'
 import { PlayerForm } from './PlayerForm.tsx'
 import { createSamplePlayers } from './samplePlayers.ts'
 
@@ -27,6 +27,7 @@ function StarIcon({ filled }: { filled: boolean }) {
 
 export function PlayersManager() {
   const players = useSetupStore((state) => state.players)
+  const sets = useSetupStore((state) => state.sets)
   const settings = useSetupStore((state) => state.settings)
   const addPlayer = useSetupStore((state) => state.addPlayer)
   const updatePlayer = useSetupStore((state) => state.updatePlayer)
@@ -36,7 +37,7 @@ export function PlayersManager() {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [search, setSearch] = useState('')
   const [roleFilter, setRoleFilter] = useState<PlayerRole | 'All'>('All')
-  const [iconicOnly, setIconicOnly] = useState(false)
+  const [setFilter, setSetFilter] = useState<string>('all')
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
   const [confirmClear, setConfirmClear] = useState(false)
 
@@ -48,18 +49,29 @@ export function PlayersManager() {
   const iconicCount = players.filter((player) => player.isIconic).length
   const iconicFull = iconicCount >= settings.teamCount
 
+  const setIndex = new Map(sets.map((item, index) => [item.id, index]))
+  const setNames = new Map(sets.map((item) => [item.id, item.name.trim() || 'Unnamed set']))
+  // Listed in auction order: iconic players first, then set by set, then players without a set.
+  const orderOf = (player: (typeof players)[number]) =>
+    player.isIconic ? -1 : (setIndex.get(player.setId ?? '') ?? sets.length)
+
   const query = search.trim().toLowerCase()
-  const visible = players.filter(
-    (player) =>
-      (!query ||
-        player.name.toLowerCase().includes(query) ||
-        player.employeeId.toLowerCase().includes(query)) &&
-      (roleFilter === 'All' || player.role === roleFilter) &&
-      (!iconicOnly || player.isIconic),
-  )
+  const visible = players
+    .filter(
+      (player) =>
+        (!query ||
+          player.name.toLowerCase().includes(query) ||
+          player.employeeId.toLowerCase().includes(query)) &&
+        (roleFilter === 'All' || player.role === roleFilter) &&
+        (setFilter === 'all' ||
+          (setFilter === 'iconic' && player.isIconic) ||
+          (setFilter === 'none' && !player.isIconic && !setIndex.has(player.setId ?? '')) ||
+          (!player.isIconic && player.setId === setFilter)),
+    )
+    .sort((a, b) => orderOf(a) - orderOf(b))
 
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[20rem_1fr]">
+    <div className="grid items-start gap-6 lg:grid-cols-[20rem_minmax(0,1fr)]">
       <div className="lg:sticky lg:top-40">
         <Panel
           title={editing ? 'Edit player' : 'Add player'}
@@ -69,6 +81,7 @@ export function PlayersManager() {
             key={editing?.id ?? 'new'}
             player={editing}
             players={players}
+            sets={sets}
             iconicLimit={settings.teamCount}
             defaultBasePrice={settings.defaultBasePrice}
             onSubmit={(input) => {
@@ -98,7 +111,9 @@ export function PlayersManager() {
             {players.length === 0 ? (
               <button
                 type="button"
-                onClick={() => replacePlayers(createSamplePlayers(sampleCount, settings.teamCount))}
+                onClick={() =>
+                  replacePlayers(createSamplePlayers(sampleCount, settings.teamCount, sets))
+                }
                 className={secondaryButtonClass}
               >
                 Load {sampleCount} test players
@@ -160,15 +175,23 @@ export function PlayersManager() {
               ))}
             </select>
           </div>
-          <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-white/70">
-            <input
-              type="checkbox"
-              checked={iconicOnly}
-              onChange={(event) => setIconicOnly(event.target.checked)}
-              className="h-4 w-4 accent-gold-400"
-            />
-            Iconic only
-          </label>
+          <div className="w-44">
+            <select
+              value={setFilter}
+              onChange={(event) => setSetFilter(event.target.value)}
+              className={inputClass}
+              aria-label="Filter by set"
+            >
+              <option value="all">All sets</option>
+              <option value="iconic">Iconic players</option>
+              {sets.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {setNames.get(item.id)}
+                </option>
+              ))}
+              <option value="none">Not in a set</option>
+            </select>
+          </div>
         </div>
 
         {players.length === 0 ? (
@@ -182,12 +205,12 @@ export function PlayersManager() {
             <table className="w-full text-left text-sm whitespace-nowrap">
               <thead className="text-xs tracking-wider text-white/50 uppercase">
                 <tr className="border-y border-white/10">
-                  <th className="px-6 py-3 font-medium">Player</th>
+                  <th className="px-4 py-3 font-medium">Player</th>
+                  <th className="px-3 py-3 font-medium">Set</th>
                   <th className="px-3 py-3 font-medium">Role</th>
-                  <th className="px-3 py-3 font-medium">Bat / bowl</th>
-                  <th className="px-3 py-3 text-right font-medium">Base price</th>
+                  <th className="px-3 py-3 text-right font-medium">Base</th>
                   <th className="px-3 py-3 text-center font-medium">Iconic</th>
-                  <th className="px-6 py-3" />
+                  <th className="px-4 py-3" />
                 </tr>
               </thead>
               <tbody>
@@ -200,27 +223,39 @@ export function PlayersManager() {
                         player.id === editingId ? 'bg-gold-400/10' : 'hover:bg-white/5'
                       }`}
                     >
-                      <td className="px-6 py-3">
+                      <td className="px-4 py-3">
                         <span className="block font-medium text-white">{player.name}</span>
                         {player.employeeId && (
                           <span className="block text-xs text-white/50">{player.employeeId}</span>
                         )}
                       </td>
-                      <td className="px-3 py-3 text-white/80">{player.role}</td>
                       <td className="px-3 py-3">
-                        <span className="block text-white/70">{player.battingStyle} bat</span>
-                        <span className="block text-xs text-white/50">{player.bowlingStyle}</span>
+                        {player.isIconic ? (
+                          <span className="text-gold-300">Captain draw</span>
+                        ) : setNames.has(player.setId ?? '') ? (
+                          <span className="text-white/80">{setNames.get(player.setId ?? '')}</span>
+                        ) : (
+                          <span className="text-amber-300">No set</span>
+                        )}
+                      </td>
+                      <td className="px-3 py-3">
+                        <span className="block text-white/80">{player.role}</span>
+                        <span className="block text-xs text-white/50">
+                          {player.battingStyle} bat · {player.bowlingStyle}
+                        </span>
                       </td>
                       <td className="px-3 py-3 text-right tabular-nums">
-                        {player.isIconic ? (
-                          <span className="text-white/40">Not auctioned</span>
-                        ) : player.basePrice === null ? (
-                          <span className="text-white/50">
-                            {effectiveBasePrice(player, settings)}{' '}
-                            <span className="text-xs">default</span>
-                          </span>
-                        ) : (
-                          <span className="font-semibold text-white">{player.basePrice}</span>
+                        {player.isIconic ? null : (
+                          (() => {
+                            const { price, source } = resolveBasePrice(player, settings, sets)
+                            return source === 'player' ? (
+                              <span className="font-semibold text-white">{price}</span>
+                            ) : (
+                              <span className="text-white/60">
+                                {price} <span className="text-xs text-white/40">{source}</span>
+                              </span>
+                            )
+                          })()
                         )}
                       </td>
                       <td className="px-3 py-3 text-center">
@@ -228,10 +263,15 @@ export function PlayersManager() {
                           type="button"
                           disabled={!canToggleIconic}
                           onClick={() =>
-                            updatePlayer(player.id, {
-                              isIconic: !player.isIconic,
-                              basePrice: player.isIconic ? player.basePrice : null,
-                            })
+                            updatePlayer(
+                              player.id,
+                              player.isIconic
+                                ? {
+                                    isIconic: false,
+                                    setId: setForRole(sets, player.role)?.id ?? sets[0]?.id ?? null,
+                                  }
+                                : { isIconic: true, setId: null, basePrice: null },
+                            )
                           }
                           aria-label={
                             player.isIconic
@@ -252,7 +292,7 @@ export function PlayersManager() {
                           <StarIcon filled={player.isIconic} />
                         </button>
                       </td>
-                      <td className="px-6 py-3 text-right whitespace-nowrap">
+                      <td className="px-4 py-3 text-right whitespace-nowrap">
                         {confirmDeleteId === player.id ? (
                           <>
                             <button

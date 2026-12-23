@@ -9,8 +9,9 @@ import { SETUP_AREAS, getSetupIssues, minimumPlayers } from './utils/setupReadin
 function useSetupIssues() {
   const settings = useSetupStore((state) => state.settings)
   const teams = useSetupStore((state) => state.teams)
+  const sets = useSetupStore((state) => state.sets)
   const players = useSetupStore((state) => state.players)
-  return getSetupIssues({ settings, teams, players })
+  return getSetupIssues({ settings, teams, sets, players })
 }
 
 function LandingRoute() {

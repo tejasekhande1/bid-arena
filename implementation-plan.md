@@ -29,7 +29,7 @@ The work splits into two phases. Teams and players are set up ahead of time by t
 | Phase | Step | Module | Outcome |
 | --- | --- | --- | --- |
 | Before auction day | 1 | Tournament setup | Team names, colours, budgets and auction rules configured. |
-| Before auction day | 2 | Player registration | Player list, roles, base prices and the four iconic players entered. |
+| Before auction day | 2 | Player registration | Player sets defined; player list, roles, sets, base prices and the four iconic players entered. |
 | Auction day | 3 | Captain lucky draw | The four iconic players randomly assigned to the four teams. First thing after Start Auction. |
 | Auction day | 4 | Live player auction | All non-captain players auctioned and winning bids recorded. |
 | Auction day | 5 | Team formation | Squads, player counts and remaining budgets reviewed. |
@@ -65,7 +65,9 @@ All values are editable in Settings. None are hard-coded.
 ### 3.2 Player management
 
 - **R2.1** Add, edit and remove players; search and filter the list.
-- **R2.2** Fields: name, employee ID (optional), role, batting and bowling details, base price, photo (optional), iconic-player flag. Base price falls back to the tournament default when left empty.
+- **R2.2** Fields: name, employee ID (optional), role, batting and bowling details, set, base price, photo (optional), iconic-player flag. An empty base price falls back to the set's base price, then the tournament default.
+- **R2.5** Players are grouped into sets (default: Marquee, Batters, Bowlers, All-rounders, Wicket-keepers). Organisers can rename, add, remove and reorder sets; the order is the auction order. Each set can carry its own base price.
+- **R2.6** Every non-iconic player belongs to exactly one set before the auction can start. Iconic players are not in a set. A new player's set follows their role until someone picks a set by hand.
 - **R2.3** CSV import, with validation for duplicate players and missing required fields.
 - **R2.4** Exactly four iconic players are required before the captain draw.
 
@@ -138,7 +140,8 @@ src/
 
 ### Core data entities
 
-- **Player:** id, name, employeeId (optional), role, basePrice, isIconic, photo (optional).
+- **Player set:** id, name, basePrice (optional). Its position in the list is its auction order.
+- **Player:** id, name, employeeId (optional), role, setId (none for iconic players), basePrice (optional), isIconic, photo (optional).
 - **Team:** id, name, colour, captainId, budget, remainingBudget, playerIds.
 - **Auction state:** status, currentPlayerId, highestBid, highestBidTeamId, soldPlayerIds, unsoldPlayerIds.
 - **Auction event:** id, type, playerId, teamId, bid amount, timestamp, and the state needed to reverse it.
@@ -220,11 +223,11 @@ R1.2 makes it configurable, but R2.4 and R3.3 require exactly one captain per te
 *Proposed default:* iconic-player count always equals team count and is not edited separately.
 
 **Q7. In what order are players put up for auction?**
-*Proposed default:* random order, shuffled once when the auction starts and saved, with the auctioneer able to pick a specific player manually.
+*Proposed default:* set by set, in the order on the Sets tab. Within a set, random order, shuffled once when that set starts and saved. The auctioneer can still pick a specific player manually.
 
 **Q8. How are player base prices decided?**
 Base price differs per player, so someone has to set each one before auction day. Base prices also eat into the purse: if they average 80 points, each team's six purchases cost at least 480 of its 1,000 points before any bidding starts.
-*Proposed default:* three tiers set by the organisers (for example 100, 75 and 50 points), entered per player or through the CSV import. Confirm the tiers and who assigns them.
+*Built:* each set can carry a base price (for example Marquee 100, other sets 50), and a player can override it. Organisers still need to confirm the actual prices and who assigns them.
 
 ### Technical
 

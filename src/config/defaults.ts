@@ -32,6 +32,17 @@ export const TEAM_COLOURS = [
 
 export const PLAYER_ROLES: PlayerRole[] = ['Batter', 'Bowler', 'All-rounder', 'Wicket-keeper']
 
+// Starting sets, in auction order. Organisers can rename, reorder, add and remove them.
+export const DEFAULT_SET_NAMES = ['Marquee', 'Batters', 'Bowlers', 'All-rounders', 'Wicket-keepers']
+
+// The default set for each role, used to pre-fill a new player's set.
+export const ROLE_SET_NAMES: Record<PlayerRole, string> = {
+  Batter: 'Batters',
+  Bowler: 'Bowlers',
+  'All-rounder': 'All-rounders',
+  'Wicket-keeper': 'Wicket-keepers',
+}
+
 export const BATTING_STYLES: BattingStyle[] = ['Right-hand', 'Left-hand']
 
 export const BOWLING_STYLES: BowlingStyle[] = [

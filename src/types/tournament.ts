@@ -15,6 +15,14 @@ export interface Team {
   colour: string
 }
 
+// Players are auctioned set by set, in the order of the sets list.
+export interface PlayerSet {
+  id: string
+  name: string
+  // null means players in this set fall back to the tournament default.
+  basePrice: number | null
+}
+
 export type PlayerRole = 'Batter' | 'Bowler' | 'All-rounder' | 'Wicket-keeper'
 
 export type BattingStyle = 'Right-hand' | 'Left-hand'
@@ -36,8 +44,10 @@ export interface Player {
   role: PlayerRole
   battingStyle: BattingStyle
   bowlingStyle: BowlingStyle
-  // null means the tournament's default base price applies.
+  // null means the set's base price applies, then the tournament default.
   basePrice: number | null
+  // null for iconic players, who are not auctioned.
+  setId: string | null
   isIconic: boolean
 }
 

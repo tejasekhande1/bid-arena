@@ -6,18 +6,20 @@ import {
   secondaryButtonClass,
 } from '../../components/common/form.tsx'
 import { BATTING_STYLES, BOWLING_STYLES, PLAYER_ROLES } from '../../config/defaults.ts'
-import type { Player, PlayerInput } from '../../types/tournament.ts'
+import { setForRole } from '../../stores/setupStore.ts'
+import type { Player, PlayerInput, PlayerSet } from '../../types/tournament.ts'
 
 interface PlayerFormProps {
   player: Player | null
   players: Player[]
+  sets: PlayerSet[]
   iconicLimit: number
   defaultBasePrice: number
   onSubmit: (input: PlayerInput) => void
   onCancel: () => void
 }
 
-type FormErrors = Partial<Record<'name' | 'employeeId' | 'basePrice', string>>
+type FormErrors = Partial<Record<'name' | 'employeeId' | 'setId' | 'basePrice', string>>
 
 const EMPTY_PLAYER: PlayerInput = {
   name: '',
@@ -26,6 +28,7 @@ const EMPTY_PLAYER: PlayerInput = {
   battingStyle: 'Right-hand',
   bowlingStyle: 'Does not bowl',
   basePrice: null,
+  setId: null,
   isIconic: false,
 }
 
@@ -37,14 +40,27 @@ function toInput(player: Player): PlayerInput {
 export function PlayerForm({
   player,
   players,
+  sets,
   iconicLimit,
   defaultBasePrice,
   onSubmit,
   onCancel,
 }: PlayerFormProps) {
-  const [form, setForm] = useState<PlayerInput>(player ? toInput(player) : EMPTY_PLAYER)
+  const [form, setForm] = useState<PlayerInput>(() =>
+    player
+      ? toInput(player)
+      : { ...EMPTY_PLAYER, setId: setForRole(sets, EMPTY_PLAYER.role)?.id ?? sets[0]?.id ?? null },
+  )
   const [basePriceText, setBasePriceText] = useState(player?.basePrice?.toString() ?? '')
   const [errors, setErrors] = useState<FormErrors>({})
+  // Until someone picks a set by hand, the set follows the role.
+  const [setChosen, setSetChosen] = useState(player !== null)
+
+  const selectedSet = sets.find((item) => item.id === form.setId)
+  const fallbackPrice =
+    selectedSet?.basePrice !== null && selectedSet?.basePrice !== undefined
+      ? { price: selectedSet.basePrice, from: `the ${selectedSet.name.trim()} set price` }
+      : { price: defaultBasePrice, from: 'the default' }
   const nameRef = useRef<HTMLInputElement>(null)
 
   const others = players.filter((other) => other.id !== player?.id)
@@ -73,6 +89,10 @@ export function PlayerForm({
       nextErrors.employeeId = `Employee ID ${employeeId} is already in use.`
     }
 
+    if (!form.isIconic && !selectedSet) {
+      nextErrors.setId = 'Choose a set.'
+    }
+
     let basePrice: number | null = null
     if (!form.isIconic && basePriceText.trim()) {
       const parsed = Number(basePriceText)
@@ -86,10 +106,15 @@ export function PlayerForm({
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length > 0) return
 
-    onSubmit({ ...form, name, employeeId, basePrice })
+    onSubmit({ ...form, name, employeeId, basePrice, setId: form.isIconic ? null : form.setId })
 
+    // Keep role and set for the next entry: players are often entered set by set.
     if (!player) {
-      setForm(EMPTY_PLAYER)
+      setForm((current) => ({
+        ...EMPTY_PLAYER,
+        role: current.role,
+        setId: current.isIconic ? (setForRole(sets, current.role)?.id ?? null) : current.setId,
+      }))
       setBasePriceText('')
       nameRef.current?.focus()
     }
@@ -120,11 +145,39 @@ export function PlayerForm({
       <Field label="Role">
         <select
           value={form.role}
-          onChange={(event) => update({ role: event.target.value as PlayerInput['role'] })}
+          onChange={(event) => {
+            const role = event.target.value as PlayerInput['role']
+            update(
+              setChosen ? { role } : { role, setId: setForRole(sets, role)?.id ?? form.setId },
+            )
+          }}
           className={inputClass}
         >
           {PLAYER_ROLES.map((role) => (
             <option key={role}>{role}</option>
+          ))}
+        </select>
+      </Field>
+
+      <Field
+        label="Set"
+        hint={form.isIconic ? 'Not needed: iconic players are not auctioned.' : undefined}
+        error={errors.setId}
+      >
+        <select
+          value={form.isIconic ? '' : (form.setId ?? '')}
+          disabled={form.isIconic}
+          onChange={(event) => {
+            setSetChosen(true)
+            update({ setId: event.target.value || null })
+          }}
+          className={inputClass}
+        >
+          {(form.isIconic || !selectedSet) && <option value="">Choose a set</option>}
+          {sets.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.name.trim() || 'Unnamed set'}
+            </option>
           ))}
         </select>
       </Field>
@@ -185,7 +238,7 @@ export function PlayerForm({
         hint={
           form.isIconic
             ? 'Not needed: iconic players are not auctioned.'
-            : `Leave empty to use the default of ${defaultBasePrice} points.`
+            : `Leave empty to use ${fallbackPrice.from} (${fallbackPrice.price} points).`
         }
         error={errors.basePrice}
       >
@@ -196,7 +249,7 @@ export function PlayerForm({
           value={form.isIconic ? '' : basePriceText}
           disabled={form.isIconic}
           onChange={(event) => setBasePriceText(event.target.value)}
-          placeholder={`${defaultBasePrice} (default)`}
+          placeholder={String(fallbackPrice.price)}
           className={inputClass}
         />
       </Field>

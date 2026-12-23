@@ -2,6 +2,7 @@ import { CricketBall } from '../../components/common/CricketBall.tsx'
 import { useSetupStore } from '../../stores/setupStore.ts'
 import { getSetupIssues, type SetupArea } from '../../utils/setupReadiness.ts'
 import { PlayersManager } from '../players/PlayersManager.tsx'
+import { SetsEditor } from '../sets/SetsEditor.tsx'
 import { TeamsEditor } from './TeamsEditor.tsx'
 import { TournamentSettingsForm } from './TournamentSettingsForm.tsx'
 
@@ -14,14 +15,16 @@ interface TournamentSetupPageProps {
 export function TournamentSetupPage({ section: tab, onSectionChange, onBack }: TournamentSetupPageProps) {
   const settings = useSetupStore((state) => state.settings)
   const teams = useSetupStore((state) => state.teams)
+  const sets = useSetupStore((state) => state.sets)
   const players = useSetupStore((state) => state.players)
 
-  const issues = getSetupIssues({ settings, teams, players })
+  const issues = getSetupIssues({ settings, teams, sets, players })
   const ready = issues.length === 0
 
   const tabs: { id: SetupArea; label: string; count?: string }[] = [
     { id: 'tournament', label: 'Tournament' },
     { id: 'teams', label: 'Teams', count: String(teams.length) },
+    { id: 'sets', label: 'Sets', count: String(sets.length) },
     { id: 'players', label: 'Players', count: String(players.length) },
   ]
 
@@ -125,6 +128,7 @@ export function TournamentSetupPage({ section: tab, onSectionChange, onBack }: T
 
         {tab === 'tournament' && <TournamentSettingsForm />}
         {tab === 'teams' && <TeamsEditor />}
+        {tab === 'sets' && <SetsEditor />}
         {tab === 'players' && <PlayersManager />}
       </main>
     </div>
