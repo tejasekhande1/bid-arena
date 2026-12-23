@@ -28,7 +28,7 @@ export function TournamentSetupPage({ section: tab, onSectionChange, onBack }: T
   return (
     <div className="min-h-screen bg-night-950">
       <header className="sticky top-0 z-20 border-b border-white/10 bg-night-950/95 backdrop-blur">
-        <div className="mx-auto max-w-6xl px-6 pt-4">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-4 px-6 pt-4">
           <button
             type="button"
             onClick={onBack}
@@ -46,8 +46,9 @@ export function TournamentSetupPage({ section: tab, onSectionChange, onBack }: T
             </svg>
             Back to start
           </button>
+          <span className="h-6 w-px bg-white/10" aria-hidden="true" />
 
-          <div className="mt-3 flex flex-wrap items-center gap-3">
+          <div className="flex flex-1 flex-wrap items-center gap-3">
             <CricketBall className="h-7 w-7" />
             <div>
               <h1 className="text-xl leading-tight font-semibold">Tournament setup</h1>
@@ -100,29 +101,25 @@ export function TournamentSetupPage({ section: tab, onSectionChange, onBack }: T
         </nav>
       </header>
 
-      <main className="mx-auto max-w-6xl space-y-6 px-6 py-8">
+      <main className="mx-auto max-w-6xl space-y-5 px-6 py-6">
         {!ready && (
-          <section className="rounded-xl border border-amber-300/20 bg-amber-300/5 px-5 py-4">
-            <h2 className="text-sm font-medium text-amber-200">
-              Before the auction can start
-            </h2>
-            <ul className="mt-2 space-y-1 text-sm">
-              {issues.map((issue) => (
-                <li key={issue.message} className="flex items-baseline gap-2 text-white/80">
-                  <span className="h-1.5 w-1.5 shrink-0 translate-y-[-1px] rounded-full bg-amber-300" />
-                  {issue.message}
-                  {issue.area !== tab && (
-                    <button
-                      type="button"
-                      onClick={() => onSectionChange(issue.area)}
-                      className="text-gold-300 underline-offset-2 hover:underline"
-                    >
-                      Go to {issue.area}
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
+          <section className="flex flex-wrap items-baseline gap-x-5 gap-y-1 rounded-xl border border-amber-300/20 bg-amber-300/5 px-5 py-3 text-sm">
+            <h2 className="font-medium text-amber-200">Before the auction can start:</h2>
+            {issues.map((issue) => (
+              <p key={issue.message} className="flex items-baseline gap-2 text-white/80">
+                <span className="h-1.5 w-1.5 shrink-0 translate-y-[-1px] rounded-full bg-amber-300" />
+                {issue.message}
+                {issue.area !== tab && (
+                  <button
+                    type="button"
+                    onClick={() => onSectionChange(issue.area)}
+                    className="text-gold-300 underline-offset-2 hover:underline"
+                  >
+                    Go to {issue.area}
+                  </button>
+                )}
+              </p>
+            ))}
           </section>
         )}
 
