@@ -1,4 +1,7 @@
 import { CricketBall } from '../../components/common/CricketBall.tsx'
+import { TournamentCrest } from '../../components/common/TournamentCrest.tsx'
+import { Floodlight } from '../../components/stadium/Floodlight.tsx'
+import { StadiumGround } from '../../components/stadium/StadiumGround.tsx'
 import type { TournamentSettings } from '../../types/tournament.ts'
 
 interface LandingPageProps {
@@ -6,118 +9,120 @@ interface LandingPageProps {
   onStart: () => void
 }
 
-const STEPS = ['Tournament setup', 'Captain draw', 'Live auction', 'Final squads']
+const TAGLINE = ["Captains' draw", 'Player auction', 'Final squads']
 
-// Shows a trailing year in gold: "Noovosoft Premier League 2027" -> "Noovosoft Premier League" + "2027".
+// "Noovosoft Premier League 2027" -> "Noovosoft Premier League" + "2027".
 function splitYear(name: string): [string, string | null] {
   const match = name.match(/^(.*\S)\s+(\d{4})$/)
   return match ? [match[1], match[2]] : [name, null]
 }
 
+function initialsOf(name: string): string {
+  return name
+    .split(/\s+/)
+    .map((word) => word[0]?.toUpperCase() ?? '')
+    .join('')
+}
+
+function GavelIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="currentColor" aria-hidden="true">
+      <g transform="rotate(-45 12 12)">
+        <rect x="6" y="1.5" width="12" height="6.5" rx="1.5" />
+        <rect x="11" y="8" width="2" height="13" rx="1" />
+      </g>
+      <rect x="1.5" y="19.5" width="11" height="3" rx="1" />
+    </svg>
+  )
+}
+
 export function LandingPage({ settings, onStart }: LandingPageProps) {
   const [title, year] = splitYear(settings.tournamentName)
-  const auctionPool = settings.playerCount - settings.teamCount
+  const formatPoints = (points: number) => points.toLocaleString('en-US')
 
-  const stats = [
-    { value: settings.teamCount, label: 'Teams' },
-    { value: settings.playerCount, label: 'Players' },
-    { value: settings.squadSize, label: 'Per squad', note: 'captain included' },
-    {
-      value: settings.budgetPerTeam.toLocaleString('en-US'),
-      label: 'Points',
-      note: 'budget per team',
-    },
+  const format = [
+    { label: 'Teams', value: settings.teamCount },
+    { label: 'Players', value: settings.playerCount },
+    { label: 'Squad', value: settings.squadSize, note: 'incl. captain' },
+    { label: 'Purse', value: formatPoints(settings.budgetPerTeam), note: 'points' },
+    { label: 'Base price', value: settings.basePrice, note: 'points' },
+    { label: 'Bid step', value: settings.bidIncrement, note: 'points' },
   ]
 
   return (
-    <div className="stadium-bg relative flex min-h-screen flex-col overflow-hidden">
-      <header className="relative z-10 flex items-center justify-between px-6 py-5 md:px-12">
-        <div className="flex items-center gap-3">
-          <CricketBall className="h-8 w-8" />
-          <span className="font-display text-lg tracking-widest text-white/80 uppercase">
-            Player Auction
-          </span>
-        </div>
-        <span className="rounded-full border border-white/15 px-3 py-1 text-sm text-white/60">
-          {auctionPool} players up for bidding
-        </span>
-      </header>
+    <div className="night-sky relative flex min-h-screen flex-col overflow-hidden">
+      {/* Ground seen from the broadcast camera, fading into the night sky */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[60vh] [perspective:900px]">
+        <StadiumGround className="motion-safe:animate-ground absolute left-1/2 aspect-square w-[max(120vw,150vh)] [top:calc(64%-max(60vw,75vh))] [transform:translateX(-50%)_rotateX(64deg)]" />
+      </div>
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-[55vh] bg-gradient-to-b from-night-950 via-night-950/80 to-transparent" />
 
-      <main className="relative z-10 flex w-full flex-1 flex-col items-center justify-center px-6 py-[3vh] text-center">
-        <p className="motion-safe:animate-rise mb-[3vh] inline-flex items-center gap-2 rounded-full border border-gold-400/40 bg-gold-400/10 px-4 py-1.5 text-sm font-semibold tracking-[0.2em] text-gold-300 uppercase">
-          <span className="h-2 w-2 rounded-full bg-gold-400" />
-          Auction day
-        </p>
+      <div className="floodlight-beam floodlight-beam-left" />
+      <div className="floodlight-beam floodlight-beam-right" />
+      <Floodlight className="floodlight absolute top-[3vh] left-[2vw] h-[34vh]" />
+      <Floodlight className="floodlight absolute top-[3vh] right-[2vw] h-[34vh]" />
 
-        <h1 className="motion-safe:animate-rise font-display leading-[0.95] font-bold uppercase [animation-delay:100ms]">
-          <span className="block text-[min(11vw,10vh)] text-white">{title}</span>
+      <main className="relative z-10 flex flex-1 flex-col items-center px-6 pt-[5vh] pb-[4vh] text-center">
+        <TournamentCrest
+          initials={initialsOf(title)}
+          year={year}
+          className="motion-safe:animate-rise h-[26vh] w-auto drop-shadow-[0_10px_30px_rgb(0_0_0/0.6)]"
+        />
+
+        <h1 className="motion-safe:animate-rise mt-[2vh] font-display text-[min(7vw,8vh)] leading-none font-bold tracking-wide uppercase [animation-delay:100ms]">
+          {title}
           {year && (
-            <span className="mt-[1vh] block bg-gradient-to-b from-gold-300 to-gold-500 bg-clip-text text-[min(16vw,14vh)] text-transparent">
+            <span className="ml-[0.25em] bg-gradient-to-b from-gold-300 to-gold-500 bg-clip-text text-transparent">
               {year}
             </span>
           )}
         </h1>
 
-        <p className="motion-safe:animate-rise mt-[3vh] max-w-2xl text-lg text-white/70 [animation-delay:200ms] sm:text-xl">
-          {settings.teamCount} captains drawn by lot, {auctionPool} players under the hammer,{' '}
-          {settings.budgetPerTeam.toLocaleString('en-US')} points per team to build a squad of{' '}
-          {settings.squadSize}.
-        </p>
+        <div className="motion-safe:animate-rise mt-[2.5vh] flex w-full max-w-6xl items-center gap-[2vw] [animation-delay:200ms]">
+          <span className="h-px flex-1 bg-gradient-to-r from-transparent to-gold-400/80" />
+          <ol className="flex items-center gap-[1.5vw] -mr-[0.25em] font-display text-[min(3vw,2.6vh)] font-medium tracking-[0.25em] whitespace-nowrap text-gold-300 uppercase">
+            {TAGLINE.map((step, index) => (
+              <li key={step} className="flex items-center gap-[1.5vw]">
+                {index > 0 && <CricketBall className="h-[0.7em] w-[0.7em]" />}
+                {step}
+              </li>
+            ))}
+          </ol>
+          <span className="h-px flex-1 bg-gradient-to-l from-transparent to-gold-400/80" />
+        </div>
 
         <button
           type="button"
           onClick={onStart}
-          className="motion-safe:animate-rise group mt-[5vh] inline-flex items-center gap-3 rounded-full bg-gold-400 px-10 py-4 font-display text-2xl font-semibold tracking-wider text-night-950 uppercase shadow-[0_0_40px_rgb(245_194_66/0.35)] transition [animation-delay:300ms] hover:bg-gold-300 hover:shadow-[0_0_60px_rgb(245_194_66/0.5)] focus-visible:ring-4 focus-visible:ring-gold-300/50 focus-visible:outline-none active:scale-[0.98]"
+          className="motion-safe:animate-rise group mt-[4vh] inline-flex items-center gap-3 rounded-full bg-gold-400 px-10 py-4 font-display text-2xl font-semibold tracking-wider text-night-950 uppercase shadow-[0_0_50px_rgb(245_194_66/0.45)] transition [animation-delay:300ms] hover:bg-gold-300 hover:shadow-[0_0_70px_rgb(245_194_66/0.6)] focus-visible:ring-4 focus-visible:ring-gold-300/50 focus-visible:outline-none active:scale-[0.98]"
         >
+          <GavelIcon className="h-7 w-7 transition-transform group-hover:-rotate-12" />
           Start Auction
-          <svg
-            viewBox="0 0 24 24"
-            className="h-6 w-6 transition-transform group-hover:translate-x-1"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.5"
-            aria-hidden="true"
-          >
-            <path d="M5 12h14M13 6l6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
         </button>
 
-        <dl className="motion-safe:animate-rise mt-[6vh] grid w-full max-w-6xl grid-cols-2 gap-4 [animation-delay:400ms] md:grid-cols-4">
-          {stats.map((stat) => (
+        {/* Auction format as a broadcast scorecard strip */}
+        <dl className="motion-safe:animate-rise mt-auto flex w-full max-w-5xl flex-wrap overflow-hidden rounded-xl border border-white/15 bg-night-950/85 shadow-[0_20px_60px_rgb(0_0_0/0.6)] backdrop-blur [animation-delay:400ms]">
+          <div className="flex items-center bg-gold-400 px-5 py-3 font-display text-lg font-bold tracking-wider text-night-950 uppercase">
+            Auction format
+          </div>
+          {format.map((item) => (
             <div
-              key={stat.label}
-              className="rounded-2xl border border-white/10 bg-night-800/60 px-4 py-[2vh] backdrop-blur"
+              key={item.label}
+              className="flex flex-1 flex-col items-center justify-center border-l border-white/10 px-4 py-2"
             >
-              <dt className="sr-only">{stat.label}</dt>
-              <dd>
-                <span className="block font-display text-4xl font-bold text-white sm:text-5xl">
-                  {stat.value}
-                </span>
-                <span className="mt-1 block text-sm font-semibold tracking-widest text-gold-300 uppercase">
-                  {stat.label}
-                </span>
-                {stat.note && <span className="block text-xs text-white/50">{stat.note}</span>}
+              <dt className="text-xs font-semibold tracking-[0.2em] text-gold-300 uppercase">
+                {item.label}
+              </dt>
+              <dd className="font-display text-3xl leading-tight font-bold text-white">
+                {item.value}
+                {item.note && (
+                  <span className="ml-1 font-sans text-xs font-normal text-white/50">{item.note}</span>
+                )}
               </dd>
             </div>
           ))}
         </dl>
       </main>
-
-      <footer className="relative z-10 px-6 pb-[3vh] md:px-12">
-        <ol className="mx-auto flex max-w-4xl flex-wrap items-center justify-center gap-x-3 gap-y-2 text-sm text-white/60">
-          {STEPS.map((step, index) => (
-            <li key={step} className="flex items-center gap-3">
-              <span className="flex items-center gap-2">
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white/10 text-xs font-bold text-white">
-                  {index + 1}
-                </span>
-                {step}
-              </span>
-              {index < STEPS.length - 1 && <span className="h-px w-8 bg-white/20" />}
-            </li>
-          ))}
-        </ol>
-      </footer>
     </div>
   )
 }
