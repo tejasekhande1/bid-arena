@@ -1,12 +1,45 @@
-import type { TournamentSettings } from '../types/tournament.ts'
+import type {
+  BattingStyle,
+  BowlingStyle,
+  PlayerRole,
+  TournamentSettings,
+} from '../types/tournament.ts'
 
-// Starting values from implementation-plan.md section 2. Editable in Settings later.
+// Starting values from implementation-plan.md section 2. Editable in Setup.
 export const DEFAULT_SETTINGS: TournamentSettings = {
   tournamentName: 'Noovosoft Premier League 2027',
   teamCount: 4,
-  playerCount: 28,
   squadSize: 7,
   budgetPerTeam: 1000,
   defaultBasePrice: 50, // used when a player has no base price of their own
   bidIncrement: 10,
 }
+
+export const TEAM_COUNT_RANGE = { min: 2, max: 8 }
+export const SQUAD_SIZE_RANGE = { min: 2, max: 15 }
+
+export const TEAM_COLOURS = [
+  '#e2554f',
+  '#4f8fe2',
+  '#3fbf72',
+  '#f5a623',
+  '#b06ad9',
+  '#2ec4c6',
+  '#ec6fa8',
+  '#9aa5b1',
+]
+
+export const PLAYER_ROLES: PlayerRole[] = ['Batter', 'Bowler', 'All-rounder', 'Wicket-keeper']
+
+export const BATTING_STYLES: BattingStyle[] = ['Right-hand', 'Left-hand']
+
+export const BOWLING_STYLES: BowlingStyle[] = [
+  'Does not bowl',
+  'Right-arm fast',
+  'Right-arm medium',
+  'Left-arm fast',
+  'Left-arm medium',
+  'Off spin',
+  'Leg spin',
+  'Left-arm spin',
+]

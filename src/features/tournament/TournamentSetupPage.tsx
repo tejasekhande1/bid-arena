@@ -1,22 +1,135 @@
+import { CricketBall } from '../../components/common/CricketBall.tsx'
+import { useSetupStore } from '../../stores/setupStore.ts'
+import { getSetupIssues, playersNeeded, type SetupArea } from '../../utils/setupReadiness.ts'
+import { PlayersManager } from '../players/PlayersManager.tsx'
+import { TeamsEditor } from './TeamsEditor.tsx'
+import { TournamentSettingsForm } from './TournamentSettingsForm.tsx'
+
 interface TournamentSetupPageProps {
+  section: SetupArea
+  onSectionChange: (section: SetupArea) => void
   onBack: () => void
 }
 
-// Placeholder: the setup screen (teams, budgets, auction rules) is the next step in the plan.
-export function TournamentSetupPage({ onBack }: TournamentSetupPageProps) {
+export function TournamentSetupPage({ section: tab, onSectionChange, onBack }: TournamentSetupPageProps) {
+  const settings = useSetupStore((state) => state.settings)
+  const teams = useSetupStore((state) => state.teams)
+  const players = useSetupStore((state) => state.players)
+
+  const issues = getSetupIssues({ settings, teams, players })
+  const ready = issues.length === 0
+
+  const tabs: { id: SetupArea; label: string; count?: string }[] = [
+    { id: 'tournament', label: 'Tournament' },
+    { id: 'teams', label: 'Teams', count: String(teams.length) },
+    { id: 'players', label: 'Players', count: `${players.length}/${playersNeeded(settings)}` },
+  ]
+
   return (
-    <div className="stadium-bg relative flex min-h-screen flex-col items-center justify-center gap-6 px-6 text-center">
-      <h1 className="font-display text-5xl font-bold uppercase">Tournament setup</h1>
-      <p className="max-w-xl text-lg text-white/70">
-        Team names, colours, budgets and auction rules will be configured here.
-      </p>
-      <button
-        type="button"
-        onClick={onBack}
-        className="rounded-full border border-white/20 px-6 py-2 text-white/80 transition hover:bg-white/10"
-      >
-        Back to start
-      </button>
+    <div className="min-h-screen bg-night-950">
+      <header className="sticky top-0 z-20 border-b border-white/10 bg-night-950/95 backdrop-blur">
+        <div className="mx-auto max-w-6xl px-6 pt-4">
+          <button
+            type="button"
+            onClick={onBack}
+            className="inline-flex items-center gap-1.5 rounded text-sm text-white/50 transition hover:text-white focus-visible:ring-2 focus-visible:ring-gold-300/60 focus-visible:outline-none"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              className="h-3.5 w-3.5"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.5"
+              aria-hidden="true"
+            >
+              <path d="M19 12H5M11 6l-6 6 6 6" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            Back to start
+          </button>
+
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <CricketBall className="h-7 w-7" />
+            <div>
+              <h1 className="text-xl leading-tight font-semibold">Tournament setup</h1>
+              <p className="text-sm text-white/50">
+                {settings.tournamentName.trim() || 'Unnamed tournament'}
+              </p>
+            </div>
+            <span
+              className={`ml-auto inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-medium ${
+                ready ? 'bg-pitch-400/15 text-pitch-400' : 'bg-amber-400/10 text-amber-300'
+              }`}
+            >
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${ready ? 'bg-pitch-400' : 'bg-amber-300'}`}
+              />
+              {ready
+                ? 'Ready for auction day'
+                : `${issues.length} ${issues.length === 1 ? 'item' : 'items'} left`}
+            </span>
+          </div>
+        </div>
+
+        <nav className="mx-auto mt-3 flex max-w-6xl gap-6 px-6" aria-label="Setup sections">
+          {tabs.map((item) => {
+            const active = item.id === tab
+            const hasIssues = issues.some((issue) => issue.area === item.id)
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onSectionChange(item.id)}
+                aria-current={active ? 'page' : undefined}
+                className={`relative flex items-center gap-2 pb-3 text-sm font-medium transition ${
+                  active ? 'text-white' : 'text-white/50 hover:text-white/80'
+                }`}
+              >
+                {item.label}
+                {item.count && (
+                  <span className="rounded-full bg-white/10 px-1.5 py-0.5 text-xs text-white/60 tabular-nums">
+                    {item.count}
+                  </span>
+                )}
+                {hasIssues && <span className="h-1.5 w-1.5 rounded-full bg-amber-300" />}
+                {active && (
+                  <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-gold-400" />
+                )}
+              </button>
+            )
+          })}
+        </nav>
+      </header>
+
+      <main className="mx-auto max-w-6xl space-y-6 px-6 py-8">
+        {!ready && (
+          <section className="rounded-xl border border-amber-300/20 bg-amber-300/5 px-5 py-4">
+            <h2 className="text-sm font-medium text-amber-200">
+              Before the auction can start
+            </h2>
+            <ul className="mt-2 space-y-1 text-sm">
+              {issues.map((issue) => (
+                <li key={issue.message} className="flex items-baseline gap-2 text-white/80">
+                  <span className="h-1.5 w-1.5 shrink-0 translate-y-[-1px] rounded-full bg-amber-300" />
+                  {issue.message}
+                  {issue.area !== tab && (
+                    <button
+                      type="button"
+                      onClick={() => onSectionChange(issue.area)}
+                      className="text-gold-300 underline-offset-2 hover:underline"
+                    >
+                      Go to {issue.area}
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {tab === 'tournament' && <TournamentSettingsForm />}
+        {tab === 'teams' && <TeamsEditor />}
+        {tab === 'players' && <PlayersManager />}
+      </main>
     </div>
   )
 }

@@ -24,14 +24,18 @@ One laptop is the auction controller, connected to a projector or TV. The auctio
 
 ## 1. Auction workflow
 
-| Step | Module | Outcome |
-| --- | --- | --- |
-| 1 | Tournament setup | Team names, colours, budgets and auction rules configured. |
-| 2 | Player registration | Player list, roles and the four iconic players entered. |
-| 3 | Captain lucky draw | The four iconic players randomly assigned to the four teams. |
-| 4 | Live player auction | The remaining 24 players auctioned and winning bids recorded. |
-| 5 | Team formation | Squads, player counts and remaining budgets reviewed. |
-| 6 | Results and export | Final squads published; PDF, Excel and JSON backup exported. |
+The work splits into two phases. Teams and players are set up ahead of time by the organisers. On auction day, **Start Auction** on the landing page opens the captain lucky draw, and the event runs from there.
+
+| Phase | Step | Module | Outcome |
+| --- | --- | --- | --- |
+| Before auction day | 1 | Tournament setup | Team names, colours, budgets and auction rules configured. |
+| Before auction day | 2 | Player registration | Player list, roles, base prices and the four iconic players entered. |
+| Auction day | 3 | Captain lucky draw | The four iconic players randomly assigned to the four teams. First thing after Start Auction. |
+| Auction day | 4 | Live player auction | The remaining 24 players auctioned and winning bids recorded. |
+| Auction day | 5 | Team formation | Squads, player counts and remaining budgets reviewed. |
+| Auction day | 6 | Results and export | Final squads published; PDF, Excel and JSON backup exported. |
+
+Setup stays reachable from the landing page through a low-key Setup link, so it does not compete with Start Auction on the projector.
 
 ## 2. Default configuration
 
@@ -41,7 +45,7 @@ All values are editable in Settings. None are hard-coded.
 | --- | --- |
 | Tournament name | Noovosoft Premier League 2027 |
 | Teams | 4 |
-| Players | 28 |
+| Players | 28, worked out as teams × squad size |
 | Players per team | 7, captain included |
 | Iconic players (captains) | 4 |
 | Auction pool | 24 players |
@@ -55,7 +59,7 @@ All values are editable in Settings. None are hard-coded.
 
 - **R1.1** Create and edit four teams: name, colour, budget and maximum squad size.
 - **R1.2** Configure tournament name, default base price, bid increment, iconic-player count and auction rules.
-- **R1.3** Block the auction from starting until required setup is complete.
+- **R1.3** Block the auction from starting until required setup is complete: all teams named, all players entered with a base price, and exactly four iconic players flagged. Start Auction shows what is missing instead of opening the draw.
 
 ### 3.2 Player management
 
@@ -66,6 +70,7 @@ All values are editable in Settings. None are hard-coded.
 
 ### 3.3 Captain lucky draw
 
+- **R3.0** The draw is the first screen after Start Auction on the landing page.
 - **R3.1** Show the four iconic players and four unassigned team slots.
 - **R3.2** Run an animated draw that assigns each captain to one remaining team.
 - **R3.3** Each captain and each team is assigned exactly once.
@@ -222,13 +227,12 @@ Base price differs per player, so someone has to set each one before auction day
 
 ### Technical
 
-**Q9. How is the app opened on auction day?**
-A standard Vite build cannot be opened by double-clicking `index.html`: Chrome blocks module scripts on `file://`.
-*Proposed default:* build to one self-contained HTML file with `vite-plugin-singlefile`. Fallback: `npm run preview` on a fixed port.
+**Q9. How is the app opened on auction day?** *Decided.*
+A local server on the auction laptop: `npm run auction` builds the app and serves it at `http://localhost:5173`. This allows clean URLs (`/setup/players`, `/draw`), which need a server that falls back to `index.html`. The laptop needs Node installed, and the server must be started before the event; no internet is needed once dependencies are installed.
 
 **Q10. How are LocalStorage origins kept stable?**
 Data saved under `localhost:5173` is invisible under `localhost:5174`. A port change on the day looks like data loss.
-*Proposed default:* pin the port in `vite.config.ts` (`strictPort: true`), and bundle all fonts and assets locally so nothing loads from the internet.
+*Done:* dev and preview both run on port 5173 with `strictPort: true`, so setup entered during development is visible on auction day and a busy port fails loudly instead of moving. Fonts and assets are bundled locally. Use `localhost`, never `127.0.0.1`: they are different origins with separate storage.
 
 **Q11. Where are player photos stored?**
 LocalStorage holds about 5 MB per origin. Twenty-eight photos stored as base64 at 200 KB each exceed that.

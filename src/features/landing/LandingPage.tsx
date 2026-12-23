@@ -1,12 +1,17 @@
+import { useState } from 'react'
 import { CricketBall } from '../../components/common/CricketBall.tsx'
 import { TournamentCrest } from '../../components/common/TournamentCrest.tsx'
 import { Floodlight } from '../../components/stadium/Floodlight.tsx'
 import { StadiumGround } from '../../components/stadium/StadiumGround.tsx'
 import type { TournamentSettings } from '../../types/tournament.ts'
+import type { SetupIssue } from '../../utils/setupReadiness.ts'
 
 interface LandingPageProps {
   settings: TournamentSettings
+  playerCount: number
+  setupIssues: SetupIssue[]
   onStart: () => void
+  onOpenSetup: () => void
 }
 
 const TAGLINE = ["Captains' draw", 'Player auction', 'Final squads']
@@ -36,13 +41,20 @@ function GavelIcon({ className }: { className?: string }) {
   )
 }
 
-export function LandingPage({ settings, onStart }: LandingPageProps) {
+export function LandingPage({
+  settings,
+  playerCount,
+  setupIssues,
+  onStart,
+  onOpenSetup,
+}: LandingPageProps) {
+  const [showBlocked, setShowBlocked] = useState(false)
   const [title, year] = splitYear(settings.tournamentName)
   const formatPoints = (points: number) => points.toLocaleString('en-US')
 
   const format = [
     { label: 'Teams', value: settings.teamCount },
-    { label: 'Players', value: settings.playerCount },
+    { label: 'Players', value: playerCount },
     { label: 'Squad', value: settings.squadSize, note: 'incl. captain' },
     { label: 'Purse', value: formatPoints(settings.budgetPerTeam), note: 'points' },
     { label: 'Bid step', value: settings.bidIncrement, note: 'points' },
@@ -92,7 +104,7 @@ export function LandingPage({ settings, onStart }: LandingPageProps) {
 
         <button
           type="button"
-          onClick={onStart}
+          onClick={() => (setupIssues.length > 0 ? setShowBlocked(true) : onStart())}
           className="motion-safe:animate-rise group mt-[4vh] inline-flex items-center gap-3 rounded-full bg-gold-400 px-10 py-4 font-display text-2xl font-semibold tracking-wider text-night-950 uppercase shadow-[0_0_50px_rgb(245_194_66/0.45)] transition [animation-delay:300ms] hover:bg-gold-300 hover:shadow-[0_0_70px_rgb(245_194_66/0.6)] focus-visible:ring-4 focus-visible:ring-gold-300/50 focus-visible:outline-none active:scale-[0.98]"
         >
           <GavelIcon className="h-7 w-7 transition-transform group-hover:-rotate-12" />
@@ -122,6 +134,61 @@ export function LandingPage({ settings, onStart }: LandingPageProps) {
           ))}
         </dl>
       </main>
+
+      {showBlocked && (
+        <div
+          className="absolute inset-0 z-30 flex items-center justify-center bg-night-950/80 p-6 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="setup-blocked-title"
+        >
+          <div className="w-full max-w-lg rounded-2xl border border-white/15 bg-night-900 p-6 shadow-2xl">
+            <h2 id="setup-blocked-title" className="font-display text-2xl font-bold uppercase">
+              Setup isn&rsquo;t finished
+            </h2>
+            <p className="mt-1 text-sm text-white/60">
+              The captains&rsquo; draw needs these sorted first:
+            </p>
+            <ul className="mt-4 space-y-2 text-white/85">
+              {setupIssues.map((issue) => (
+                <li key={issue.message} className="flex items-baseline gap-2">
+                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-300" />
+                  {issue.message}
+                </li>
+              ))}
+            </ul>
+            <div className="mt-6 flex gap-3">
+              <button
+                type="button"
+                onClick={onOpenSetup}
+                className="flex-1 rounded-lg bg-gold-400 px-4 py-2 font-semibold text-night-950 hover:bg-gold-300"
+              >
+                Open setup
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowBlocked(false)}
+                className="rounded-lg border border-white/15 px-4 py-2 text-white/80 hover:bg-white/10"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Setup happens before auction day, so it stays out of the way on the projector. */}
+      <button
+        type="button"
+        onClick={onOpenSetup}
+        className="absolute right-[2vw] bottom-[3vh] z-10 inline-flex items-center gap-2 rounded-full border border-white/15 bg-night-950/70 px-4 py-2 text-sm text-white/70 backdrop-blur transition hover:bg-night-950/90 hover:text-white focus-visible:ring-2 focus-visible:ring-gold-300/60 focus-visible:outline-none"
+      >
+        <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+          <circle cx="12" cy="12" r="3" />
+          <path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1" strokeLinecap="round" />
+        </svg>
+        Setup
+      </button>
     </div>
   )
 }

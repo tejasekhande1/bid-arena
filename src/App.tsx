@@ -1,18 +1,69 @@
-import { useState } from 'react'
-import { DEFAULT_SETTINGS } from './config/defaults.ts'
+import { Navigate, Route, Routes, useNavigate, useParams } from 'react-router'
+import { ROUTES } from './config/routes.ts'
+import { CaptainDrawPage } from './features/captain-draw/CaptainDrawPage.tsx'
 import { LandingPage } from './features/landing/LandingPage.tsx'
 import { TournamentSetupPage } from './features/tournament/TournamentSetupPage.tsx'
+import { useSetupStore } from './stores/setupStore.ts'
+import { SETUP_AREAS, getSetupIssues, playersNeeded } from './utils/setupReadiness.ts'
 
-type Screen = 'landing' | 'setup'
+function useSetupIssues() {
+  const settings = useSetupStore((state) => state.settings)
+  const teams = useSetupStore((state) => state.teams)
+  const players = useSetupStore((state) => state.players)
+  return getSetupIssues({ settings, teams, players })
+}
+
+function LandingRoute() {
+  const navigate = useNavigate()
+  const settings = useSetupStore((state) => state.settings)
+  const playerTotal = useSetupStore((state) => state.players.length)
+  const issues = useSetupIssues()
+
+  return (
+    <LandingPage
+      settings={settings}
+      playerCount={Math.max(playerTotal, playersNeeded(settings))}
+      setupIssues={issues}
+      onStart={() => navigate(ROUTES.captainDraw)}
+      onOpenSetup={() => navigate(ROUTES.setup())}
+    />
+  )
+}
+
+function SetupRoute() {
+  const navigate = useNavigate()
+  const { section } = useParams()
+  const area = SETUP_AREAS.find((candidate) => candidate === section)
+  if (!area) return <Navigate to={ROUTES.setup()} replace />
+
+  return (
+    <TournamentSetupPage
+      section={area}
+      onSectionChange={(next) => navigate(ROUTES.setup(next))}
+      onBack={() => navigate(ROUTES.landing)}
+    />
+  )
+}
+
+// The draw opens the auction, so it needs finished setup even when reached by URL (plan R1.3).
+function CaptainDrawRoute() {
+  const navigate = useNavigate()
+  const issues = useSetupIssues()
+  if (issues.length > 0) return <Navigate to={ROUTES.setup(issues[0].area)} replace />
+
+  return <CaptainDrawPage onBack={() => navigate(ROUTES.landing)} />
+}
 
 function App() {
-  const [screen, setScreen] = useState<Screen>('landing')
-
-  if (screen === 'setup') {
-    return <TournamentSetupPage onBack={() => setScreen('landing')} />
-  }
-
-  return <LandingPage settings={DEFAULT_SETTINGS} onStart={() => setScreen('setup')} />
+  return (
+    <Routes>
+      <Route path={ROUTES.landing} element={<LandingRoute />} />
+      <Route path="/setup" element={<Navigate to={ROUTES.setup()} replace />} />
+      <Route path="/setup/:section" element={<SetupRoute />} />
+      <Route path={ROUTES.captainDraw} element={<CaptainDrawRoute />} />
+      <Route path="*" element={<Navigate to={ROUTES.landing} replace />} />
+    </Routes>
+  )
 }
 
 export default App
