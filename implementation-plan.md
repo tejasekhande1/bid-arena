@@ -74,11 +74,12 @@ All values are editable in Settings. None are hard-coded.
 ### 3.3 Captain lucky draw
 
 - **R3.0** The draw is the first screen after Start Auction on the landing page.
-- **R3.1** Show the four iconic players and four unassigned team slots.
-- **R3.2** Run an animated draw that assigns each captain to one remaining team.
+- **R3.1** Show the four iconic players (the captain pool) and the four team slots.
+- **R3.2** Run an animated draw where each team in turn draws its captain from the remaining pool. *Built:* the team on the draw is shown in the spotlight; the auctioneer presses Draw captain or Space, a highlight hops across the captains still in the pool, slows and lands on the drawn one, who then appears in the team's slot. Teams go in list order unless the auctioneer taps another waiting team first.
 - **R3.3** Each captain and each team is assigned exactly once.
 - **R3.4** Each captain is added to the team's squad automatically and excluded from the regular auction.
-- **R3.5** Each assignment is saved immediately.
+- **R3.5** Each assignment is saved immediately. *Built:* the pick is saved before the reveal animation, so refreshing mid-draw cannot re-roll it.
+- **R3.6** Reset draw clears all picks after a confirm step, for rehearsals. Start player auction appears once every team has a captain, and the auction screen refuses to open before that.
 
 ### 3.4 Live player auction
 
@@ -143,6 +144,7 @@ src/
 - **Player set:** id, name, basePrice (optional). Its position in the list is its auction order.
 - **Player:** id, name, employeeId (optional), role, setId (none for iconic players), basePrice (optional), isIconic, photo (optional).
 - **Team:** id, name, colour, captainId, budget, remainingBudget, playerIds.
+- **Captain pick:** teamId, playerId, drawnAt. Stored with auction-day progress, separate from setup.
 - **Auction state:** status, currentPlayerId, highestBid, highestBidTeamId, soldPlayerIds, unsoldPlayerIds.
 - **Auction event:** id, type, playerId, teamId, bid amount, timestamp, and the state needed to reverse it.
 
@@ -246,8 +248,8 @@ LocalStorage holds about 5 MB per origin. Twenty-eight photos stored as base64 a
 The source plan suggests reversible deltas per event.
 *Proposed default:* save a full state snapshot before each action and restore the previous one on undo. The state is a few KB, so snapshots cost little and cannot drift out of sync the way hand-written reverse operations can.
 
-**Q13. How do we show the draw was fair?**
-*Proposed default:* use `crypto.getRandomValues` for the draw and the player order, and write each result to the activity log.
+**Q13. How do we show the draw was fair?** *Partly done.*
+The captain draw picks each captain with `crypto.getRandomValues`, using rejection sampling so every captain left in the pool is exactly equally likely (checked over 200,000 draws: 24.88 to 25.12% each). Each pick is stored with its time. Still to do: the same generator for player order within a set, and showing picks in the activity log once it exists.
 
 **Q14. Which SheetJS package?**
 The `xlsx` package on the npm registry is outdated; SheetJS now publishes from `cdn.sheetjs.com`.

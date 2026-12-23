@@ -2,7 +2,9 @@ import { Navigate, Route, Routes, useNavigate, useParams } from 'react-router'
 import { ROUTES } from './config/routes.ts'
 import { CaptainDrawPage } from './features/captain-draw/CaptainDrawPage.tsx'
 import { LandingPage } from './features/landing/LandingPage.tsx'
+import { LiveAuctionPage } from './features/live-auction/LiveAuctionPage.tsx'
 import { TournamentSetupPage } from './features/tournament/TournamentSetupPage.tsx'
+import { useAuctionStore, validCaptainPicks } from './stores/auctionStore.ts'
 import { useSetupStore } from './stores/setupStore.ts'
 import { SETUP_AREAS, getSetupIssues, minimumPlayers } from './utils/setupReadiness.ts'
 
@@ -52,7 +54,27 @@ function CaptainDrawRoute() {
   const issues = useSetupIssues()
   if (issues.length > 0) return <Navigate to={ROUTES.setup(issues[0].area)} replace />
 
-  return <CaptainDrawPage onBack={() => navigate(ROUTES.landing)} />
+  return (
+    <CaptainDrawPage
+      onBack={() => navigate(ROUTES.landing)}
+      onContinue={() => navigate(ROUTES.liveAuction)}
+    />
+  )
+}
+
+// Bidding starts only once every team has its captain.
+function LiveAuctionRoute() {
+  const navigate = useNavigate()
+  const issues = useSetupIssues()
+  const teams = useSetupStore((state) => state.teams)
+  const players = useSetupStore((state) => state.players)
+  const picks = useAuctionStore((state) => state.captainPicks)
+  if (issues.length > 0) return <Navigate to={ROUTES.setup(issues[0].area)} replace />
+  if (validCaptainPicks(picks, teams, players).length < teams.length) {
+    return <Navigate to={ROUTES.captainDraw} replace />
+  }
+
+  return <LiveAuctionPage onBack={() => navigate(ROUTES.captainDraw)} />
 }
 
 function App() {
@@ -62,6 +84,7 @@ function App() {
       <Route path="/setup" element={<Navigate to={ROUTES.setup()} replace />} />
       <Route path="/setup/:section" element={<SetupRoute />} />
       <Route path={ROUTES.captainDraw} element={<CaptainDrawRoute />} />
+      <Route path={ROUTES.liveAuction} element={<LiveAuctionRoute />} />
       <Route path="*" element={<Navigate to={ROUTES.landing} replace />} />
     </Routes>
   )

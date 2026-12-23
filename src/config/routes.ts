@@ -4,4 +4,5 @@ export const ROUTES = {
   landing: '/',
   setup: (section: SetupArea = 'tournament') => `/setup/${section}`,
   captainDraw: '/draw',
+  liveAuction: '/auction',
 }
