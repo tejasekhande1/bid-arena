@@ -141,3 +141,16 @@ body {
     animation: none;
   }
 }
+
+/* Trading-card texture: faint diagonal stripes like a mown pitch. */
+.card-stripes::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    135deg,
+    rgb(255 255 255 / 0.035) 0 10px,
+    transparent 10px 20px
+  );
+  pointer-events: none;
+}

@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { TournamentCrest } from '../../components/common/TournamentCrest.tsx'
+import { Jersey } from '../../components/cricket/Jersey.tsx'
 import { Floodlight } from '../../components/stadium/Floodlight.tsx'
 import { useAuctionStore, validCaptainPicks } from '../../stores/auctionStore.ts'
 import { useSetupStore } from '../../stores/setupStore.ts'
-import type { Player, Team } from '../../types/tournament.ts'
+import type { Team } from '../../types/tournament.ts'
 import { randomIndex } from '../../utils/random.ts'
+import { CaptainCard } from './CaptainCard.tsx'
+import { TeamShirtCard } from './TeamShirtCard.tsx'
 
 interface CaptainDrawPageProps {
   onBack: () => void
@@ -40,29 +43,6 @@ function splitYear(name: string): [string, string | null] {
 
 function prefersReducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches
-}
-
-function CaptainAvatar({ player, className }: { player: Player; className: string }) {
-  return (
-    <span
-      className={`flex shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-gold-300 to-gold-500 font-display font-bold text-night-950 ${className}`}
-      aria-hidden="true"
-    >
-      {initialsOf(player.name)}
-    </span>
-  )
-}
-
-function TeamBadge({ team, className }: { team: Team; className: string }) {
-  return (
-    <span
-      className={`flex shrink-0 items-center justify-center rounded-full font-display font-bold text-night-950 ${className}`}
-      style={{ backgroundColor: team.colour }}
-      aria-hidden="true"
-    >
-      {initialsOf(team.name, 3)}
-    </span>
-  )
 }
 
 // Each team in turn draws its captain from the pool of iconic players.
@@ -122,13 +102,16 @@ export function CaptainDrawPage({ onBack, onContinue }: CaptainDrawPageProps) {
       return
     }
 
-    // Hop through the captains still in the pool so the last hop lands on the drawn one.
+    // The highlight jumps between captains at random (never twice in a row on the same one),
+    // ending on the drawn captain. Built backwards from the result so the last hop always lands.
+    // A left-to-right sweep would look like players being taken in list order.
     const target = openCaptains.findIndex((candidate) => candidate.id === captain.id)
-    const count = openCaptains.length
-    const sequence = Array.from(
-      { length: SPIN_HOPS },
-      (_, hop) => openCaptains[(((target - (SPIN_HOPS - 1 - hop)) % count) + count) % count].id,
-    )
+    const hops = [target]
+    while (hops.length < SPIN_HOPS) {
+      const next = randomIndex(openCaptains.length - 1)
+      hops.unshift(next >= hops[0] ? next + 1 : next)
+    }
+    const sequence = hops.map((index) => openCaptains[index].id)
     setSpin({ teamId, playerId: captain.id, highlightId: sequence[0] })
     let elapsed = 0
     sequence.forEach((highlightId, hop) => {
@@ -170,110 +153,79 @@ export function CaptainDrawPage({ onBack, onContinue }: CaptainDrawPageProps) {
       <Floodlight className="floodlight absolute top-[3vh] left-[2vw] h-[26vh]" />
       <Floodlight className="floodlight absolute top-[3vh] right-[2vw] h-[26vh]" />
 
-      <header className="relative z-10 flex items-center justify-center gap-4 px-6 pt-[3vh]">
-        <TournamentCrest initials={initialsOf(title, 6)} year={year} className="h-[9vh] w-auto" />
+      <header className="relative z-10 flex items-center justify-center gap-4 px-6 pt-[2.5vh]">
+        <TournamentCrest initials={initialsOf(title, 6)} year={year} className="h-[8vh] w-auto" />
         <div>
-          <h1 className="font-display text-[min(5vw,5.5vh)] leading-none font-bold tracking-wide uppercase">
+          <h1 className="font-display text-[min(4.5vw,5vh)] leading-none font-bold tracking-wide uppercase">
             Captains&rsquo; <span className="text-gold-300">lucky draw</span>
           </h1>
-          <p className="mt-1 text-sm tracking-[0.25em] text-white/60 uppercase">
+          <p className="mt-1 text-[1.5vh] tracking-[0.25em] text-white/60 uppercase">
             {settings.tournamentName} &middot; {picks.length} of {teams.length} drawn
           </p>
         </div>
       </header>
 
       {/* The pool of captains the draw picks from */}
-      <section className="relative z-10 mt-[3vh] px-6">
-        <p className="text-center text-xs tracking-[0.3em] text-white/50 uppercase">
-          Captains in the draw
-        </p>
-        <div className="mt-2 flex flex-wrap justify-center gap-3">
-          {captains.map((captain) => {
-            const drawnTeam = teamById.get(teamOfCaptain.get(captain.id) ?? '')
-            const highlighted = spin?.highlightId === captain.id
-            return (
-              <div
-                key={captain.id}
-                className={`flex items-center gap-3 rounded-xl border bg-night-900/80 py-2 pr-5 pl-2 backdrop-blur transition duration-150 ${
-                  highlighted
-                    ? 'scale-110 border-gold-300 shadow-[0_0_40px_rgb(245_194_66/0.7)]'
-                    : drawnTeam
-                      ? 'border-white/10 opacity-50'
-                      : 'border-white/15'
-                }`}
-              >
-                <CaptainAvatar player={captain} className="h-[5vh] w-[5vh] text-[1.7vh]" />
-                <div className="text-left">
-                  <p className="text-[min(1.6vw,2.2vh)] leading-tight font-semibold">
-                    {captain.name}
-                  </p>
-                  {drawnTeam ? (
-                    <p className="flex items-center gap-1.5 text-xs text-white/70">
-                      <span
-                        className="h-2 w-2 rounded-full"
-                        style={{ backgroundColor: drawnTeam.colour }}
-                      />
-                      {drawnTeam.name}
-                    </p>
-                  ) : (
-                    <p className="text-xs text-white/50">{captain.role}</p>
-                  )}
-                </div>
-              </div>
-            )
-          })}
-        </div>
+      <section className="relative z-10 mt-[2.5vh] flex flex-wrap justify-center gap-[1.5vw] px-6">
+        {captains.map((captain) => (
+          <CaptainCard
+            key={captain.id}
+            player={captain}
+            highlighted={spin?.highlightId === captain.id}
+            team={teamById.get(teamOfCaptain.get(captain.id) ?? '')}
+          />
+        ))}
       </section>
 
       {/* Spotlight: the team drawing next */}
-      <main className="relative z-10 flex flex-1 flex-col items-center justify-center px-6 py-[2vh] text-center">
+      <main className="relative z-10 flex flex-1 flex-col items-center justify-center px-6 py-[1.5vh] text-center">
         {complete ? (
           <div className="draw-reveal">
-            <p className="font-display text-[min(6vw,6vh)] leading-none font-bold uppercase">
+            <p className="font-display text-[min(5vw,5.5vh)] leading-none font-bold uppercase">
               All captains drawn
             </p>
-            <p className="mt-2 text-white/70">
+            <p className="mt-1 text-white/70">
               Every team has its captain. The player auction is next.
             </p>
             <button
               type="button"
               onClick={onContinue}
-              className="mt-[3vh] rounded-full bg-gold-400 px-10 py-3 font-display text-2xl font-semibold tracking-wider text-night-950 uppercase shadow-[0_0_50px_rgb(245_194_66/0.45)] transition hover:bg-gold-300"
+              className="mt-[2vh] rounded-full bg-gold-400 px-10 py-3 font-display text-2xl font-semibold tracking-wider text-night-950 uppercase shadow-[0_0_50px_rgb(245_194_66/0.45)] transition hover:bg-gold-300"
             >
               Start player auction
             </button>
           </div>
         ) : onTheDraw && openCaptains.length > 0 ? (
           <>
-            <p className="text-sm tracking-[0.3em] text-gold-300 uppercase">On the draw</p>
             <div
-              className="mt-3 flex items-center gap-5 rounded-2xl border bg-night-900/80 px-8 py-4 backdrop-blur"
+              className="flex items-center gap-[2vw] rounded-2xl border-2 py-[1vh] pr-[1.2vw] pl-[1vw]"
               style={{
                 borderColor: onTheDraw.colour,
-                boxShadow: `0 0 60px color-mix(in srgb, ${onTheDraw.colour} 35%, transparent)`,
+                background: `radial-gradient(circle at 12% 50%, color-mix(in srgb, ${onTheDraw.colour} 40%, transparent), transparent 60%), linear-gradient(180deg, #0d1a3a, #050b1a)`,
+                boxShadow: `0 0 60px color-mix(in srgb, ${onTheDraw.colour} 30%, transparent)`,
               }}
             >
-              <TeamBadge team={onTheDraw} className="h-[9vh] w-[9vh] text-[2.6vh]" />
+              <Jersey colour={onTheDraw.colour} mark="?" className="h-[11vh] w-auto shrink-0" />
               <div className="text-left">
-                <p className="font-display text-[min(5vw,5vh)] leading-none font-bold uppercase">
+                <p className="text-[1.4vh] tracking-[0.3em] text-gold-300 uppercase">On the draw</p>
+                <p className="font-display text-[min(4.5vw,5vh)] leading-none font-bold uppercase">
                   {onTheDraw.name}
                 </p>
-                <p className="mt-1 text-white/60">
+                <p className="mt-1 text-[1.6vh] text-white/60">
                   Draws its captain from {openCaptains.length}{' '}
                   {openCaptains.length === 1 ? 'player' : 'players'}
                 </p>
               </div>
+              <button
+                type="button"
+                onClick={draw}
+                disabled={spin !== null}
+                className="ml-[1vw] rounded-full bg-gold-400 px-8 py-3 font-display text-[min(2vw,2.8vh)] font-semibold tracking-wider whitespace-nowrap text-night-950 uppercase shadow-[0_0_40px_rgb(245_194_66/0.45)] transition hover:bg-gold-300 disabled:cursor-wait disabled:opacity-60"
+              >
+                {spin ? 'Drawing…' : 'Draw captain'}
+              </button>
             </div>
-
-            <button
-              type="button"
-              onClick={draw}
-              disabled={spin !== null}
-              className="mt-[3vh] rounded-full bg-gold-400 px-10 py-3 font-display text-2xl font-semibold tracking-wider text-night-950 uppercase shadow-[0_0_50px_rgb(245_194_66/0.45)] transition hover:bg-gold-300 disabled:cursor-wait disabled:opacity-60"
-            >
-              {spin ? 'Drawing…' : 'Draw captain'}
-            </button>
-            <p className="mt-2 h-5 text-sm text-white/60">
+            <p className="mt-[1vh] h-5 text-sm text-white/60">
               {lastCaptain && lastTeam ? (
                 <>
                   Captain for{' '}
@@ -292,62 +244,22 @@ export function CaptainDrawPage({ onBack, onContinue }: CaptainDrawPageProps) {
         )}
       </main>
 
-      {/* Team slots: tap a waiting team to put it on the draw next */}
+      {/* Team shirts: tap a waiting team to put it on the draw next */}
       <section
-        className="relative z-10 mx-auto grid w-full max-w-6xl gap-4 px-6 pb-[4vh]"
+        className="relative z-10 mx-auto grid w-full max-w-7xl gap-[1.2vw] px-[3vw] pb-[4.5vh]"
         style={{ gridTemplateColumns: `repeat(${Math.min(teams.length, 4)}, minmax(0, 1fr))` }}
       >
-        {teams.map((team) => {
-          const captain = playerById.get(captainOfTeam.get(team.id) ?? '')
-          const waiting = !pickedTeamIds.has(team.id)
-          const isOnTheDraw = onTheDraw?.id === team.id && !complete
-          const justRevealed = lastRevealed?.teamId === team.id
-          return (
-            <button
-              key={team.id}
-              type="button"
-              disabled={!waiting || spin !== null}
-              onClick={() => setChosenTeamId(team.id)}
-              aria-pressed={isOnTheDraw}
-              className={`flex flex-col justify-start overflow-hidden rounded-xl border bg-night-900/85 text-left backdrop-blur transition ${
-                waiting && !spin ? 'hover:border-white/40' : ''
-              } ${justRevealed ? 'draw-reveal' : ''}`}
-              style={{
-                borderColor: isOnTheDraw || captain ? team.colour : 'rgb(255 255 255 / 0.1)',
-              }}
-            >
-              <div className="h-1.5 w-full shrink-0" style={{ backgroundColor: team.colour }} />
-              <div className="w-full px-5 py-[2.4vh]">
-                <p className="flex items-center justify-between gap-2">
-                  <span className="font-display text-[min(2.8vw,3.6vh)] leading-tight font-semibold uppercase">
-                    {team.name}
-                  </span>
-                  {isOnTheDraw && (
-                    <span className="rounded-full bg-gold-400/15 px-2 py-0.5 text-[10px] tracking-wider text-gold-300 uppercase">
-                      On the draw
-                    </span>
-                  )}
-                </p>
-                {captain ? (
-                  <div className="mt-3 flex items-center gap-3">
-                    <CaptainAvatar player={captain} className="h-[5.5vh] w-[5.5vh] text-[1.8vh]" />
-                    <div className="min-w-0">
-                      <p className="text-xs tracking-wider text-white/50 uppercase">Captain</p>
-                      <p className="text-[min(1.8vw,2.4vh)] leading-tight font-semibold">
-                        {captain.name}
-                      </p>
-                      <p className="text-xs text-white/50">{captain.role}</p>
-                    </div>
-                  </div>
-                ) : (
-                  <p className="mt-3 flex h-[5.5vh] items-center rounded-lg border border-dashed border-white/15 px-3 text-sm text-white/40">
-                    Captain to be drawn
-                  </p>
-                )}
-              </div>
-            </button>
-          )
-        })}
+        {teams.map((team) => (
+          <TeamShirtCard
+            key={team.id}
+            team={team}
+            captain={playerById.get(captainOfTeam.get(team.id) ?? '')}
+            onTheDraw={onTheDraw?.id === team.id && !complete}
+            justRevealed={lastRevealed?.teamId === team.id}
+            selectable={!pickedTeamIds.has(team.id) && spin === null}
+            onSelect={() => setChosenTeamId(team.id)}
+          />
+        ))}
       </section>
 
       <footer className="absolute bottom-[1.5vh] left-[2vw] z-10 flex items-center gap-4 text-xs text-white/40">

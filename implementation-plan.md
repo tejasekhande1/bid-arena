@@ -75,7 +75,7 @@ All values are editable in Settings. None are hard-coded.
 
 - **R3.0** The draw is the first screen after Start Auction on the landing page.
 - **R3.1** Show the four iconic players (the captain pool) and the four team slots.
-- **R3.2** Run an animated draw where each team in turn draws its captain from the remaining pool. *Built:* the team on the draw is shown in the spotlight; the auctioneer presses Draw captain or Space, a highlight hops across the captains still in the pool, slows and lands on the drawn one, who then appears in the team's slot. Teams go in list order unless the auctioneer taps another waiting team first.
+- **R3.2** Run an animated draw where each team in turn draws its captain from the remaining pool. *Built:* the team on the draw is shown in the spotlight; the auctioneer presses Draw captain or Space, a highlight jumps at random between the captains still in the pool (never twice in a row on the same one), slows and lands on the drawn one, who then appears in the team's slot. Teams go in list order unless the auctioneer taps another waiting team first.
 - **R3.3** Each captain and each team is assigned exactly once.
 - **R3.4** Each captain is added to the team's squad automatically and excluded from the regular auction.
 - **R3.5** Each assignment is saved immediately. *Built:* the pick is saved before the reveal animation, so refreshing mid-draw cannot re-roll it.
