@@ -6,6 +6,7 @@ import { LiveAuctionPage } from './features/live-auction/LiveAuctionPage.tsx'
 import { TournamentSetupPage } from './features/tournament/TournamentSetupPage.tsx'
 import { useAuctionStore, validCaptainPicks } from './stores/auctionStore.ts'
 import { useSetupStore } from './stores/setupStore.ts'
+import { useFullscreenShortcut } from './utils/fullscreen.ts'
 import { SETUP_AREAS, getSetupIssues, minimumPlayers } from './utils/setupReadiness.ts'
 
 function useSetupIssues() {
@@ -78,6 +79,8 @@ function LiveAuctionRoute() {
 }
 
 function App() {
+  useFullscreenShortcut()
+
   return (
     <Routes>
       <Route path={ROUTES.landing} element={<LandingRoute />} />

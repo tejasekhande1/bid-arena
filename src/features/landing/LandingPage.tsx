@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { CricketBall } from '../../components/common/CricketBall.tsx'
+import { FullscreenButton } from '../../components/common/FullscreenButton.tsx'
 import { TournamentCrest } from '../../components/common/TournamentCrest.tsx'
 import { Floodlight } from '../../components/stadium/Floodlight.tsx'
 import { StadiumGround } from '../../components/stadium/StadiumGround.tsx'
@@ -182,17 +183,20 @@ export function LandingPage({
       )}
 
       {/* Setup happens before auction day, so it stays out of the way on the projector. */}
-      <button
-        type="button"
-        onClick={onOpenSetup}
-        className="absolute right-[2vw] bottom-[3vh] z-10 inline-flex items-center gap-2 rounded-full border border-white/15 bg-night-950/70 px-4 py-2 text-sm text-white/70 backdrop-blur transition hover:bg-night-950/90 hover:text-white focus-visible:ring-2 focus-visible:ring-gold-300/60 focus-visible:outline-none"
-      >
-        <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-          <circle cx="12" cy="12" r="3" />
-          <path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1" strokeLinecap="round" />
-        </svg>
-        Setup
-      </button>
+      <div className="absolute right-[2vw] bottom-[3vh] z-10 flex gap-2">
+        <FullscreenButton className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-night-950/70 px-4 py-2 text-sm text-white/70 backdrop-blur transition hover:bg-night-950/90 hover:text-white focus-visible:ring-2 focus-visible:ring-gold-300/60 focus-visible:outline-none" />
+        <button
+          type="button"
+          onClick={onOpenSetup}
+          className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-night-950/70 px-4 py-2 text-sm text-white/70 backdrop-blur transition hover:bg-night-950/90 hover:text-white focus-visible:ring-2 focus-visible:ring-gold-300/60 focus-visible:outline-none"
+        >
+          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1" strokeLinecap="round" />
+          </svg>
+          Setup
+        </button>
+      </div>
     </div>
   )
 }

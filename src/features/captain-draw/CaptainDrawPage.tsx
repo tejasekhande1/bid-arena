@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { FullscreenButton } from '../../components/common/FullscreenButton.tsx'
 import { TournamentCrest } from '../../components/common/TournamentCrest.tsx'
 import { Jersey } from '../../components/cricket/Jersey.tsx'
 import { Floodlight } from '../../components/stadium/Floodlight.tsx'
@@ -269,6 +270,7 @@ export function CaptainDrawPage({ onBack, onContinue }: CaptainDrawPageProps) {
         <button type="button" onClick={onBack} className="hover:text-white">
           Back to start
         </button>
+        <FullscreenButton className="inline-flex items-center gap-1.5 hover:text-white" />
         {auctionStarted && picks.length > 0 && (
           <span>The auction has started. Reset it before redrawing captains.</span>
         )}

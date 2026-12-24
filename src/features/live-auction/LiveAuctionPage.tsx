@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { FullscreenButton } from '../../components/common/FullscreenButton.tsx'
 import { TournamentCrest } from '../../components/common/TournamentCrest.tsx'
 import { inputClass } from '../../components/common/form.tsx'
 import { useAuctionStore, validCaptainPicks } from '../../stores/auctionStore.ts'
@@ -194,6 +195,7 @@ export function LiveAuctionPage({ onBack }: LiveAuctionPageProps) {
           >
             Undo{lastUndo ? ` ${lastUndo.label}` : ''}
           </button>
+          <FullscreenButton className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-4 py-1.5 text-sm text-white/75 transition hover:bg-white/10" />
         </div>
       </header>
 
