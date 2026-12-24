@@ -53,6 +53,8 @@ export function CaptainDrawPage({ onBack, onContinue }: CaptainDrawPageProps) {
   const storedPicks = useAuctionStore((state) => state.captainPicks)
   const addCaptainPick = useAuctionStore((state) => state.addCaptainPick)
   const resetCaptainDraw = useAuctionStore((state) => state.resetCaptainDraw)
+  // Redrawing would swap captains under squads that are already bidding.
+  const auctionStarted = useAuctionStore((state) => state.progress.started)
 
   const [chosenTeamId, setChosenTeamId] = useState<string | null>(null)
   const [spin, setSpin] = useState<Spin | null>(null)
@@ -266,8 +268,12 @@ export function CaptainDrawPage({ onBack, onContinue }: CaptainDrawPageProps) {
         <button type="button" onClick={onBack} className="hover:text-white">
           Back to start
         </button>
+        {auctionStarted && picks.length > 0 && (
+          <span>The auction has started. Reset it before redrawing captains.</span>
+        )}
         {picks.length > 0 &&
           !spin &&
+          !auctionStarted &&
           (confirmReset ? (
             <span className="flex items-center gap-3">
               Clear all {picks.length} picks?

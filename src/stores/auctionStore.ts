@@ -141,7 +141,9 @@ export const useAuctionStore = create<AuctionState>()(
                 },
           ),
 
-        resetCaptainDraw: () => set({ captainPicks: [] }),
+        // Locked once bidding starts: squads are already built around these captains.
+        resetCaptainDraw: () =>
+          set((state) => (state.progress.started ? state : { captainPicks: [] })),
 
         startAuction: (order) => {
           if (get().progress.started) return

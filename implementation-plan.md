@@ -79,7 +79,7 @@ All values are editable in Settings. None are hard-coded.
 - **R3.3** Each captain and each team is assigned exactly once.
 - **R3.4** Each captain is added to the team's squad automatically and excluded from the regular auction.
 - **R3.5** Each assignment is saved immediately. *Built:* the pick is saved before the reveal animation, so refreshing mid-draw cannot re-roll it.
-- **R3.6** Reset draw clears all picks after a confirm step, for rehearsals. Start player auction appears once every team has a captain, and the auction screen refuses to open before that.
+- **R3.6** Reset draw clears all picks after a confirm step, for rehearsals. It is not offered once the player auction has started. Start player auction appears once every team has a captain, and the auction screen refuses to open before that.
 
 ### 3.4 Live player auction
 
@@ -114,7 +114,7 @@ All values are editable in Settings. None are hard-coded.
 | Sale confirmation | No budget deduction or player assignment until the auctioneer confirms. |
 | Unsold players | Built: they come back in the next round until sold. The auction ends only when every player is sold. |
 | Undo | The last action can be reversed, including budget and squad changes. |
-| Reserve budget | Built, always on: a team's highest bid leaves enough to make its remaining minimum buys at the cheapest base price left in the pool. See Q2. |
+| Reserve budget | Built, always on: a team's highest bid leaves enough for every player still to come to be sold at base price, its own minimum buys included. With plenty of room elsewhere this is the cheapest base prices for its remaining minimum buys. See Q2. |
 | Fair share | Built, added during the build: a team that has reached its minimum squad may only keep buying while enough players remain for every other team to reach theirs. Without it, a test run ended 8 / 8 / 8 / 3. A held team's button reads "Held for others" and its row explains why, for example "Team 2 and Team 3 need 4 more players to reach 6; 3 left after this one." |
 
 ## 5. Technical architecture
@@ -157,7 +157,7 @@ src/
 - **R6.2** On startup, load and validate saved state before showing the dashboard.
 - **R6.3** Persist captain assignments, current player, current bid, budgets, squads and auction history.
 - **R6.4** Export Backup (JSON) and Import Backup actions.
-- **R6.5** Reset Auction with a confirmation step. Resetting auction progress is separate from deleting the player and team setup.
+- **R6.5** Reset Auction with a confirmation step. Resetting auction progress is separate from deleting the player and team setup. *Built:* setup is read-only while an auction is in progress, with a Reset auction action on the setup screen.
 - **R6.6** Last-saved indicator; handle storage quota and corrupted-data errors without crashing.
 
 LocalStorage belongs to one browser profile on one laptop and does not sync anywhere. Use one controller laptop throughout and keep a JSON backup in a separate location.
@@ -206,11 +206,11 @@ Each question has a proposed default. Unless someone objects, development goes a
 
 **Q1. What happens to players nobody wants?** *Decided: every player must be sold.*
 Each team must buy at least 5 players (squad of 6 with the captain), so 4 teams need 20 from the pool and can take up to 28. With 28 players the pool is 24, which leaves 4 spare above the minimum. A team can still end below 6 if it stops bidding while players go unsold.
-*Built:* unsold players return in the next round, with no limit on rounds. If a round ends with no sales at all, the auctioneer may instead allocate the remaining players by draw: each goes at base price to a random team that has room and can pay while keeping its reserve, teams below the minimum squad first. Drawn players are marked "draw" on the final squads and logged, and the allocation can be undone. Setup checks that the squads can hold every pool player and the purses cover every base price, so the draw always has a home for each player.
+*Built:* unsold players return in the next round, with no limit on rounds. If a round ends with no sales at all, the auctioneer may instead allocate the remaining players by draw: each goes at base price to a random team that has room and can pay while keeping its reserve, teams below the minimum squad first. Drawn players are marked "draw" on the final squads and logged, and the allocation can be undone. Setup checks that the squads can hold every pool player and that the purses can pay base price for all of them in some split between the teams. The reserve rule (Q2) keeps that true after every sale, so the draw always has a home for each player.
 
 **Q2. Should the reserve-budget rule be mandatory?**
 Without it, a team can spend 980 points on two players and be unable to make its other three minimum buys. The maximum bid for a team is: remaining budget minus (minimum buys still needed after this purchase × base price). Buys beyond the minimum squad need no reserve. Because base prices differ per player, the reserve uses the lowest base price among players still in the pool. If that is 50, a team's first purchase is capped at 1,000 − 4 × 50 = **800 points**.
-*Built:* mandatory, always on.
+*Built:* mandatory, always on, and extended during the build. Reserving only for minimum buys let a team spend its whole purse with places still open; once the other squads filled, the last players had nobody who could pay and the rounds never ended. Pricing the extra buys at the cheapest base price was not enough either: with a 150-point marquee set, 19 in 2,000 simulated auctions still got stuck, and 949 in 2,000 with 600-point purses. The highest bid is now the most a team can pay while the players still to come can all be sold at base price: each team within its room, purse and minimum. A search over price groups checks this, under 10 ms per screen for realistic setups. When others have plenty of room it gives the same 800-point cap as above. `npm test` runs the simulations.
 
 **Q3. What happens when only one team can still bid?**
 Once three teams reach the maximum squad of 8, the remaining players have a single possible buyer and there is no contest.

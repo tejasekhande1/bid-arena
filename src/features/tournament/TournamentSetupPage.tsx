@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import { CricketBall } from '../../components/common/CricketBall.tsx'
+import { useAuctionStore } from '../../stores/auctionStore.ts'
 import { useSetupStore } from '../../stores/setupStore.ts'
 import { getSetupIssues, type SetupArea } from '../../utils/setupReadiness.ts'
 import { PlayersManager } from '../players/PlayersManager.tsx'
@@ -17,6 +19,10 @@ export function TournamentSetupPage({ section: tab, onSectionChange, onBack }: T
   const teams = useSetupStore((state) => state.teams)
   const sets = useSetupStore((state) => state.sets)
   const players = useSetupStore((state) => state.players)
+  // Sales, purses and the queue all refer to this setup, so it stays fixed while an auction runs.
+  const locked = useAuctionStore((state) => state.progress.started)
+  const resetAuction = useAuctionStore((state) => state.resetAuction)
+  const [confirmReset, setConfirmReset] = useState(false)
 
   const issues = getSetupIssues({ settings, teams, sets, players })
   const ready = issues.length === 0
@@ -105,6 +111,46 @@ export function TournamentSetupPage({ section: tab, onSectionChange, onBack }: T
       </header>
 
       <main className="mx-auto max-w-6xl space-y-5 px-6 py-6">
+        {locked && (
+          <section className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-gold-400/30 bg-gold-400/5 px-5 py-3 text-sm">
+            <p className="flex-1 text-white/80">
+              <span className="font-medium text-gold-300">Setup is locked while the auction runs.</span>{' '}
+              Changing teams, players or prices now would no longer match the sales already made.
+              Reset the auction to edit; the captain draw stays.
+            </p>
+            {confirmReset ? (
+              <span className="flex items-center gap-3">
+                <span className="text-white/70">Clear all bids and sales?</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetAuction()
+                    setConfirmReset(false)
+                  }}
+                  className="rounded-lg bg-red-500/90 px-3 py-1.5 font-semibold text-white hover:bg-red-500"
+                >
+                  Reset auction
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmReset(false)}
+                  className="text-white/60 hover:text-white"
+                >
+                  Keep
+                </button>
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmReset(true)}
+                className="text-gold-300 underline-offset-2 hover:underline"
+              >
+                Reset auction
+              </button>
+            )}
+          </section>
+        )}
+
         {!ready && (
           <section className="flex flex-wrap items-baseline gap-x-5 gap-y-1 rounded-xl border border-amber-300/20 bg-amber-300/5 px-5 py-3 text-sm">
             <h2 className="font-medium text-amber-200">Before the auction can start:</h2>
@@ -126,10 +172,12 @@ export function TournamentSetupPage({ section: tab, onSectionChange, onBack }: T
           </section>
         )}
 
-        {tab === 'tournament' && <TournamentSettingsForm />}
-        {tab === 'teams' && <TeamsEditor />}
-        {tab === 'sets' && <SetsEditor />}
-        {tab === 'players' && <PlayersManager />}
+        <fieldset disabled={locked} className={`min-w-0 ${locked ? 'opacity-60' : ''}`}>
+          {tab === 'tournament' && <TournamentSettingsForm />}
+          {tab === 'teams' && <TeamsEditor />}
+          {tab === 'sets' && <SetsEditor />}
+          {tab === 'players' && <PlayersManager />}
+        </fieldset>
       </main>
     </div>
   )

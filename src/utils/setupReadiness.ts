@@ -1,4 +1,5 @@
 import type { Player, PlayerSet, Team, TournamentSettings } from '../types/tournament.ts'
+import { canPlaceAll } from './placement.ts'
 
 export const SETUP_AREAS = ['tournament', 'teams', 'sets', 'players'] as const
 
@@ -123,16 +124,54 @@ export function getSetupIssues({ settings, teams, sets, players }: SetupSnapshot
       message: `${auctionPlayers.length} players are up for auction, but squads of ${settings.maxSquadSize} have room for ${places}. Raise the maximum squad or remove ${auctionPlayers.length - places}.`,
     })
   }
-  const totalBase = auctionPlayers.reduce(
-    (sum, player) => sum + resolveBasePrice(player, settings, sets).price,
-    0,
-  )
+  const prices = auctionPlayers.map((player) => resolveBasePrice(player, settings, sets).price)
+  const totalBase = prices.reduce((sum, price) => sum + price, 0)
   const totalPurse = settings.teamCount * settings.budgetPerTeam
   if (totalBase > totalPurse) {
     issues.push({
       area: 'players',
       message: `Base prices are too high: all auction players together cost ${totalBase} points at base price, more than the ${totalPurse} points across all purses.`,
     })
+  }
+
+  // A team keeps a reserve for its other minimum buys (plan Q2), so a player priced above
+  // what is left after that reserve can never be bought, and the auction could never finish.
+  const cheapestFirst = [...prices].sort((a, b) => a - b)
+  const reserve = cheapestFirst
+    .slice(0, Math.max(0, purchaseRange(settings).min - 1))
+    .reduce((sum, price) => sum + price, 0)
+  const highestBid = settings.budgetPerTeam - reserve
+  const unaffordable = auctionPlayers.filter(
+    (player) => resolveBasePrice(player, settings, sets).price > highestBid,
+  )
+  if (unaffordable.length > 0) {
+    const names = unaffordable.map((player) => player.name)
+    const listed =
+      names.length > 3
+        ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more`
+        : names.join(', ')
+    issues.push({
+      area: 'players',
+      message: `No team can bid more than ${highestBid} on one player once it keeps its reserve for the other minimum buys, so ${unaffordable.length === 1 ? 'this base price is' : 'these base prices are'} too high: ${listed}.`,
+    })
+  }
+
+  // The purses must cover the players team by team, not only in total: four purses of 120
+  // cover nine players at 50 in total, but each pays for only two. Checked last, so it speaks
+  // only when the simpler player checks above have nothing to say.
+  if (auctionPlayers.length > 0 && !issues.some((issue) => issue.area === 'players')) {
+    const buys = purchaseRange(settings)
+    const teamsAtStart = Array.from({ length: settings.teamCount }, () => ({
+      room: buys.max,
+      need: buys.min,
+      budget: settings.budgetPerTeam,
+    }))
+    if (canPlaceAll(teamsAtStart, prices) === false) {
+      issues.push({
+        area: 'players',
+        message: `The auction players cannot all be bought at base price: however they are split, some team would need more than its ${settings.budgetPerTeam}-point purse or a squad outside ${settings.minSquadSize} to ${settings.maxSquadSize}. Raise the purse or lower base prices.`,
+      })
+    }
   }
 
   return issues

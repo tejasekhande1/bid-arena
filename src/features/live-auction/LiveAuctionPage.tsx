@@ -5,11 +5,11 @@ import { useAuctionStore, validCaptainPicks } from '../../stores/auctionStore.ts
 import { useSetupStore } from '../../stores/setupStore.ts'
 import {
   allocateByDraw,
+  basePrices,
   bidProblem,
   describeHold,
   fairShareHold,
   buildRoundOrder,
-  lowestBasePrice,
   maxBid,
   nextBidAmount,
   teamStandings,
@@ -63,8 +63,8 @@ export function LiveAuctionPage({ onBack }: LiveAuctionPageProps) {
   const bids = progress.bids
   const highest = bids.at(-1)
   const leadingTeam = highest ? teamById.get(highest.teamId) : undefined
-  // The cheapest player who could still be bought after this one sets the reserve (plan Q2).
-  const reservePrice = lowestBasePrice(
+  // Base prices of everyone who could still be bought after this one set the reserve (plan Q2).
+  const pricesLeft = basePrices(
     progress.started
       ? [...progress.queue.slice(1), ...progress.unsold]
       : auctionPool.map((player) => player.id),
@@ -78,7 +78,7 @@ export function LiveAuctionPage({ onBack }: LiveAuctionPageProps) {
   // Unsold players come back next round, so they still count as available.
   const playersLeftAfterThis = Math.max(0, progress.queue.length - 1) + progress.unsold.length
   const rows = standings.map((standing) => {
-    const cap = maxBid(standing, reservePrice)
+    const cap = maxBid(standing, standings, pricesLeft)
     const hold = fairShareHold(standing, standings, playersLeftAfterThis)
     return {
       standing,
