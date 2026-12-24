@@ -30,6 +30,18 @@ export const TEAM_COLOURS = [
   '#9aa5b1',
 ]
 
+// Default team names, one per colour above. Organisers rename them in Setup.
+export const TEAM_NAMES = [
+  'Crimson Kings',
+  'Blue Blasters',
+  'Emerald Eagles',
+  'Amber Lions',
+  'Purple Panthers',
+  'Teal Titans',
+  'Rose Royals',
+  'Silver Stallions',
+]
+
 export const PLAYER_ROLES: PlayerRole[] = ['Batter', 'Bowler', 'All-rounder', 'Wicket-keeper']
 
 // Starting sets, in auction order. Organisers can rename, reorder, add and remove them.

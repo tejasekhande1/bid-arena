@@ -5,6 +5,7 @@ import {
   DEFAULT_SET_NAMES,
   ROLE_SET_NAMES,
   TEAM_COLOURS,
+  TEAM_NAMES,
 } from '../config/defaults.ts'
 import type {
   Player,
@@ -43,6 +44,10 @@ export function setForRole(sets: PlayerSet[], role: PlayerRole): PlayerSet | und
   return sets.find((candidate) => candidate.name.trim().toLowerCase() === name)
 }
 
+function defaultTeamName(position: number): string {
+  return TEAM_NAMES[position] ?? `Team ${position + 1}`
+}
+
 // Grows or shrinks the team list to `count`, keeping the teams already set up.
 function resizeTeams(teams: Team[], count: number): Team[] {
   if (teams.length >= count) return teams.slice(0, count)
@@ -50,7 +55,7 @@ function resizeTeams(teams: Team[], count: number): Team[] {
     const position = teams.length + i
     return {
       id: newId(),
-      name: `Team ${position + 1}`,
+      name: defaultTeamName(position),
       colour: TEAM_COLOURS[position % TEAM_COLOURS.length],
     }
   })
@@ -121,7 +126,7 @@ export const useSetupStore = create<SetupState>()(
     }),
     {
       name: 'npl-auction:setup',
-      version: 4,
+      version: 5,
       // Earlier versions stored a fixed squadSize (v1) or buys per team (v2);
       // v3 stores the squad size range with the captain included.
       migrate: (persisted, version) => {
@@ -147,6 +152,15 @@ export const useSetupStore = create<SetupState>()(
             ...player,
             setId: player.isIconic ? null : (setForRole(withSets.sets, player.role)?.id ?? null),
           }))
+        }
+        if (version < 5) {
+          // v5 replaces the placeholder "Team 1", "Team 2" names; renamed teams are kept.
+          const withTeams = state as unknown as { teams: Team[] }
+          withTeams.teams = (withTeams.teams ?? []).map((team, position) =>
+            team.name === `Team ${position + 1}`
+              ? { ...team, name: defaultTeamName(position) }
+              : team,
+          )
         }
         return state as unknown as SetupState
       },

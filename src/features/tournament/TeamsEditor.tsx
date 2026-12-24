@@ -1,5 +1,5 @@
 import { Panel, inputClass } from '../../components/common/form.tsx'
-import { TEAM_COLOURS } from '../../config/defaults.ts'
+import { TEAM_COLOURS, TEAM_NAMES } from '../../config/defaults.ts'
 import { useSetupStore } from '../../stores/setupStore.ts'
 
 function countBy(values: string[]): Map<string, number> {
@@ -61,7 +61,7 @@ export function TeamsEditor() {
                 <input
                   value={team.name}
                   onChange={(event) => updateTeam(team.id, { name: event.target.value })}
-                  placeholder={`Team ${index + 1}`}
+                  placeholder={TEAM_NAMES[index] ?? `Team ${index + 1}`}
                   aria-label={`Team ${index + 1} name`}
                   aria-invalid={nameError !== undefined}
                   className={`${inputClass} min-w-48 flex-1 ${nameError ? 'border-red-400/70!' : ''}`}
