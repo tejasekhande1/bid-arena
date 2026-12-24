@@ -76,7 +76,8 @@ export function CaptainDrawPage({ onBack, onContinue }: CaptainDrawPageProps) {
   const teamById = new Map(teams.map((team) => [team.id, team]))
 
   const pickedTeamIds = new Set(picks.map((pick) => pick.teamId))
-  const pickedCaptainIds = new Set(picks.map((pick) => pick.playerId))
+  // From the shown picks, so the captain being drawn stays in the pool until the spin lands.
+  const pickedCaptainIds = new Set(shownPicks.map((pick) => pick.playerId))
   const waitingTeams = teams.filter((team) => !pickedTeamIds.has(team.id))
   const openCaptains = captains.filter((captain) => !pickedCaptainIds.has(captain.id))
 
