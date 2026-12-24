@@ -15,14 +15,25 @@ import {
   nextBidAmount,
   teamStandings,
 } from '../../utils/auctionRules.ts'
+import {
+  auctionAwards,
+  biddingWar,
+  recordPrice,
+  saleBadges,
+  tickerItems,
+} from '../../utils/auctionStats.ts'
 import { resolveBasePrice } from '../../utils/setupReadiness.ts'
+import { setMuted, sounds, useMuted } from '../../utils/sound.ts'
 import { ActivityLog } from './ActivityLog.tsx'
 import { AuctionPlayerCard } from './AuctionPlayerCard.tsx'
 import { AuctionSummary } from './AuctionSummary.tsx'
+import { AuctionTicker } from './AuctionTicker.tsx'
+import { AwardsReveal } from './AwardsReveal.tsx'
 import { LeaderPanel } from './LeaderPanel.tsx'
 import { SoldOverlay } from './SoldOverlay.tsx'
 import { TeamBidRow } from './TeamBidRow.tsx'
 import { SetsRemaining } from './SetsRemaining.tsx'
+import { UnsoldOverlay } from './UnsoldOverlay.tsx'
 
 interface LiveAuctionPageProps {
   onBack: () => void
@@ -48,8 +59,19 @@ export function LiveAuctionPage({ onBack }: LiveAuctionPageProps) {
   const auction = useAuctionStore.getState
 
   const [customText, setCustomText] = useState('')
-  const [sold, setSold] = useState<{ playerId: string; teamId: string; price: number } | null>(null)
+  const [sold, setSold] = useState<{
+    playerId: string
+    teamId: string
+    price: number
+    badges: string[]
+  } | null>(null)
+  const [unsoldId, setUnsoldId] = useState<string | null>(null)
   const [confirmReset, setConfirmReset] = useState(false)
+  // "Going once" and "going twice" belong to one player and one highest bid; a new bid or
+  // the next player clears them.
+  const [goingCall, setGoingCall] = useState<{ key: string; stage: number } | null>(null)
+  const [showSquads, setShowSquads] = useState(false)
+  const muted = useMuted()
 
   const picks = validCaptainPicks(storedPicks, teams, players)
   const playerById = new Map(players.map((player) => [player.id, player]))
@@ -64,6 +86,21 @@ export function LiveAuctionPage({ onBack }: LiveAuctionPageProps) {
   const bids = progress.bids
   const highest = bids.at(-1)
   const leadingTeam = highest ? teamById.get(highest.teamId) : undefined
+  const basePriceOf = (id: string) => {
+    const player = playerById.get(id)
+    return player ? resolveBasePrice(player, settings, sets).price : 0
+  }
+  const record = recordPrice(progress.sales)
+  const newRecord = highest !== undefined && record !== null && highest.amount > record
+  const war = biddingWar(bids)
+  const warLeader = war ? teamById.get(war.teamIds[0]) : undefined
+  const warChaser = war ? teamById.get(war.teamIds[1]) : undefined
+  const warInfo =
+    war && warLeader && warChaser
+      ? { teams: [warLeader, warChaser] as [typeof warLeader, typeof warChaser], bids: war.bids }
+      : null
+  const goingKey = `${current?.id ?? ''}:${bids.length}`
+  const going = goingCall?.key === goingKey ? goingCall.stage : 0
   // Base prices of everyone who could still be bought after this one set the reserve (plan Q2).
   const pricesLeft = basePrices(
     progress.started
@@ -106,12 +143,45 @@ export function LiveAuctionPage({ onBack }: LiveAuctionPageProps) {
     if (!row || row.problem !== null || phase !== 'bidding') return
     auction().placeBid(row.standing.team.id, bidAmount)
     setCustomText('')
+    if (record !== null && bidAmount > record && !newRecord) sounds.record()
+    else sounds.bid()
   }
 
   function sell() {
     if (!current || !highest) return
+    const badges = saleBadges(
+      {
+        playerId: current.id,
+        teamId: highest.teamId,
+        price: highest.amount,
+        round: progress.round,
+        bidCount: bids.length,
+        at: '',
+      },
+      progress.sales,
+      basePrice,
+    )
     auction().sell()
-    setSold({ playerId: current.id, teamId: highest.teamId, price: highest.amount })
+    setSold({ playerId: current.id, teamId: highest.teamId, price: highest.amount, badges })
+    sounds.gavel()
+    // The room cheers for records and big premiums, not for every sale at base price.
+    if (badges.some((badge) => badge !== 'At base price')) {
+      window.setTimeout(() => sounds.cheer(), 350)
+    }
+  }
+
+  function markUnsold() {
+    if (!current || bids.length > 0) return
+    auction().markUnsold()
+    setUnsoldId(current.id)
+    sounds.unsold()
+  }
+
+  // The auctioneer's call before the hammer; S still sells at any point.
+  function callGoing() {
+    if (phase !== 'bidding' || !highest || going >= 2) return
+    setGoingCall({ key: goingKey, stage: going + 1 })
+    sounds.going(going + 1)
   }
 
   // Index of the last player still waiting in the current player's set; 0 means none left.
@@ -126,11 +196,13 @@ export function LiveAuctionPage({ onBack }: LiveAuctionPageProps) {
 
   // Stable, so the overlay's auto-close timer is not restarted on every render.
   const closeSold = useCallback(() => setSold(null), [])
+  const closeUnsold = useCallback(() => setUnsoldId(null), [])
 
-  // Keyboard: 1 to 9 bid for that team, S sells, U unsold, N next (skip), Ctrl/Cmd+Z undo.
-  const handlers = useRef({ bid, sell, skip })
+  // Keyboard: 1 to 9 bid for that team, S sells, U unsold, N next (skip), G going once/twice,
+  // Ctrl/Cmd+Z undo. M (mute) and F (full screen) work on every page.
+  const handlers = useRef({ bid, sell, skip, markUnsold, callGoing })
   useEffect(() => {
-    handlers.current = { bid, sell, skip }
+    handlers.current = { bid, sell, skip, markUnsold, callGoing }
   })
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -145,8 +217,9 @@ export function LiveAuctionPage({ onBack }: LiveAuctionPageProps) {
       const key = event.key.toLowerCase()
       if (/^[1-9]$/.test(key)) handlers.current.bid(Number(key) - 1)
       else if (key === 's') handlers.current.sell()
-      else if (key === 'u') auction().markUnsold()
+      else if (key === 'u') handlers.current.markUnsold()
       else if (key === 'n') handlers.current.skip()
+      else if (key === 'g') handlers.current.callGoing()
       else return
       event.preventDefault()
     }
@@ -168,6 +241,12 @@ export function LiveAuctionPage({ onBack }: LiveAuctionPageProps) {
   }
   const soldPlayer = sold ? playerById.get(sold.playerId) : undefined
   const soldTeam = sold ? teamById.get(sold.teamId) : undefined
+  const unsoldPlayer = unsoldId ? playerById.get(unsoldId) : undefined
+  const awards =
+    phase === 'complete'
+      ? auctionAwards(progress.sales, standings, playerById, basePriceOf, settings.budgetPerTeam)
+      : []
+  const squadsShown = showSquads || awards.length === 0
 
   return (
     <div className="night-sky relative flex h-screen flex-col overflow-hidden">
@@ -186,6 +265,51 @@ export function LiveAuctionPage({ onBack }: LiveAuctionPageProps) {
           </p>
         </div>
         <div className="ml-auto flex items-center gap-3">
+          <div className="mr-2 flex items-center gap-4 text-[1.3vh] text-white/35">
+            <button type="button" onClick={onBack} className="hover:text-white">
+              Back to the draw
+            </button>
+            {progress.started &&
+              (confirmReset ? (
+                <span className="flex items-center gap-3">
+                  Clear all bids and sales? The captain draw stays.
+                  <button
+                    type="button"
+                    onClick={() => {
+                      auction().resetAuction()
+                      setConfirmReset(false)
+                    }}
+                    className="font-semibold text-red-300 hover:text-red-200"
+                  >
+                    Reset auction
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmReset(false)}
+                    className="hover:text-white"
+                  >
+                    Keep
+                  </button>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmReset(true)}
+                  className="hover:text-white"
+                >
+                  Reset auction
+                </button>
+              ))}
+          </div>
+          <button
+            type="button"
+            onClick={() => setMuted(!muted)}
+            title={muted ? 'Turn sound on (M)' : 'Mute (M)'}
+            aria-pressed={!muted}
+            className="rounded-full border border-white/15 px-4 py-1.5 text-sm text-white/75 transition hover:bg-white/10"
+          >
+            {muted ? 'Sound off' : 'Sound on'}
+          </button>
           <button
             type="button"
             onClick={() => auction().undo()}
@@ -202,26 +326,39 @@ export function LiveAuctionPage({ onBack }: LiveAuctionPageProps) {
       {/* Stage and teams */}
       <main
         className={`relative z-10 grid min-h-0 flex-1 grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] gap-[1.5vw] px-[2vw] ${
-          phase === 'complete' ? 'pt-[2vh] pb-[4vh]' : 'py-[2vh]'
+          phase === 'complete' ? 'pt-[2vh] pb-[2.5vh]' : 'py-[2vh]'
         }`}
       >
         {phase === 'complete' ? (
           <section className="col-span-2 flex min-h-0 flex-col">
-            <p className="mb-[1.5vh] font-display text-[4vh] leading-none font-bold uppercase">
-              Auction <span className="text-gold-300">complete</span>
-              <span className="ml-4 align-middle text-[1.6vh] font-normal tracking-[0.3em] text-white/50">
-                Final squads
+            <p className="mb-[1.5vh] flex items-baseline font-display text-[4vh] leading-none font-bold uppercase">
+              Auction <span className="ml-[0.3em] text-gold-300">complete</span>
+              <span className="ml-4 text-[1.6vh] font-normal tracking-[0.3em] text-white/50">
+                {squadsShown ? 'Final squads' : 'Awards'}
               </span>
+              {awards.length > 0 && squadsShown && (
+                <button
+                  type="button"
+                  onClick={() => setShowSquads(false)}
+                  className="ml-auto font-sans text-[1.5vh] font-normal tracking-normal text-white/45 normal-case hover:text-white"
+                >
+                  Back to the awards
+                </button>
+              )}
             </p>
             <div className="min-h-0 flex-1">
-              <AuctionSummary
-                standings={standings}
-                players={playerById}
-                unsold={progress.unsold
-                  .map((id) => playerById.get(id))
-                  .filter((p) => p !== undefined)}
-                settings={settings}
-              />
+              {!squadsShown ? (
+                <AwardsReveal awards={awards} teams={teamById} onDone={() => setShowSquads(true)} />
+              ) : (
+                <AuctionSummary
+                  standings={standings}
+                  players={playerById}
+                  unsold={progress.unsold
+                    .map((id) => playerById.get(id))
+                    .filter((p) => p !== undefined)}
+                  settings={settings}
+                />
+              )}
             </div>
           </section>
         ) : (
@@ -229,7 +366,7 @@ export function LiveAuctionPage({ onBack }: LiveAuctionPageProps) {
             <section className="flex min-h-0 gap-[1.5vw] rounded-3xl border border-white/10 bg-night-900/40 p-[1.5vw]">
               {phase === 'bidding' && current ? (
                 <>
-                  <div className="h-full shrink-0">
+                  <div key={current.id} className="card-enter h-full shrink-0">
                     <AuctionPlayerCard
                       player={current}
                       setName={currentSet?.name ?? 'No set'}
@@ -242,6 +379,9 @@ export function LiveAuctionPage({ onBack }: LiveAuctionPageProps) {
                       team={leadingTeam}
                       amount={highest?.amount ?? basePrice}
                       bidCount={bids.length}
+                      newRecord={newRecord}
+                      war={warInfo}
+                      going={going}
                     />
 
                     {bids.length > 0 && (
@@ -286,30 +426,39 @@ export function LiveAuctionPage({ onBack }: LiveAuctionPageProps) {
                       {leadingTeam ? `Sold to ${leadingTeam.name}` : 'Sold'}
                     </button>
                     <div className="mt-[1vh] grid grid-cols-2 gap-[1vh]">
-                      <button
-                        type="button"
-                        onClick={() => auction().markUnsold()}
-                        disabled={bids.length > 0}
-                        className={actionButton}
-                      >
-                        Unsold
-                      </button>
-                      <button
-                        type="button"
-                        onClick={skip}
-                        disabled={!canSkip}
-                        title={
-                          bids.length === 0 && lastOfSet === 0
-                            ? 'Last player left in this set'
-                            : 'Moves this player to the end of the set'
-                        }
-                        className={actionButton}
-                      >
-                        Skip for now
-                      </button>
+                      {bids.length > 0 ? (
+                        <button
+                          type="button"
+                          onClick={callGoing}
+                          disabled={going >= 2}
+                          title="The auctioneer's call before the hammer (G)"
+                          className={`${actionButton} col-span-2`}
+                        >
+                          {going === 0 ? 'Going once' : going === 1 ? 'Going twice' : 'Press S to sell'}
+                        </button>
+                      ) : (
+                        <>
+                          <button type="button" onClick={markUnsold} className={actionButton}>
+                            Unsold
+                          </button>
+                          <button
+                            type="button"
+                            onClick={skip}
+                            disabled={!canSkip}
+                            title={
+                              lastOfSet === 0
+                                ? 'Last player left in this set'
+                                : 'Moves this player to the end of the set'
+                            }
+                            className={actionButton}
+                          >
+                            Skip for now
+                          </button>
+                        </>
+                      )}
                     </div>
                     <p className="mt-[1vh] text-[1.3vh] text-white/35">
-                      Keys: 1 to {teams.length} bid · S sold · U unsold · N skip · Ctrl+Z undo
+                      Keys: 1-{teams.length} bid · G going · S sold · U unsold · N skip · Ctrl+Z undo
                     </p>
                   </div>
                 </>
@@ -424,7 +573,7 @@ export function LiveAuctionPage({ onBack }: LiveAuctionPageProps) {
 
       {/* Sets still to come and activity; hidden at the end so the final squads get the room */}
       {phase !== 'complete' && (
-        <footer className="relative z-10 grid h-[15vh] shrink-0 grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] gap-[1.5vw] px-[2vw] pb-[2.5vh]">
+        <footer className="relative z-10 grid h-[15vh] shrink-0 grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] gap-[1.5vw] px-[2vw] pb-[1.2vh]">
           <SetsRemaining
             sets={sets}
             remaining={remainingBySet}
@@ -440,46 +589,30 @@ export function LiveAuctionPage({ onBack }: LiveAuctionPageProps) {
         </footer>
       )}
 
-      <div className="absolute bottom-[0.6vh] left-[2vw] z-10 flex items-center gap-4 text-[1.2vh] text-white/35">
-        <button type="button" onClick={onBack} className="hover:text-white">
-          Back to the draw
-        </button>
-        {progress.started &&
-          (confirmReset ? (
-            <span className="flex items-center gap-3">
-              Clear all bids and sales? The captain draw stays.
-              <button
-                type="button"
-                onClick={() => {
-                  auction().resetAuction()
-                  setConfirmReset(false)
-                }}
-                className="font-semibold text-red-300 hover:text-red-200"
-              >
-                Reset auction
-              </button>
-              <button
-                type="button"
-                onClick={() => setConfirmReset(false)}
-                className="hover:text-white"
-              >
-                Keep
-              </button>
-            </span>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setConfirmReset(true)}
-              className="hover:text-white"
-            >
-              Reset auction
-            </button>
-          ))}
-      </div>
+      {(phase === 'bidding' || phase === 'round-end') && (
+        <AuctionTicker
+          items={tickerItems({
+            sales: progress.sales,
+            standings,
+            players: playerById,
+            teams: teamById,
+            basePriceOf,
+            playersLeft: progress.queue.length + progress.unsold.length,
+          })}
+          teams={teamById}
+        />
+      )}
 
       {sold && soldPlayer && soldTeam && (
-        <SoldOverlay player={soldPlayer} team={soldTeam} price={sold.price} onClose={closeSold} />
+        <SoldOverlay
+          player={soldPlayer}
+          team={soldTeam}
+          price={sold.price}
+          badges={sold.badges}
+          onClose={closeSold}
+        />
       )}
+      {unsoldPlayer && <UnsoldOverlay player={unsoldPlayer} onClose={closeUnsold} />}
     </div>
   )
 }

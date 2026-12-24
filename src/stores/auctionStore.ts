@@ -24,6 +24,8 @@ export interface Sale {
   round: number
   // True when the player was placed by draw after a round with no bids (plan Q1).
   allocated?: boolean
+  // Bids placed before the hammer; missing on sales saved before it was recorded.
+  bidCount?: number
   at: string
 }
 
@@ -184,6 +186,7 @@ export const useAuctionStore = create<AuctionState>()(
                   teamId: winning.teamId,
                   price: winning.amount,
                   round: progress.round,
+                  bidCount: progress.bids.length,
                   at: now(),
                 },
               ],

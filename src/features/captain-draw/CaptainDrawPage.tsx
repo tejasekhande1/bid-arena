@@ -7,6 +7,7 @@ import { useAuctionStore, validCaptainPicks } from '../../stores/auctionStore.ts
 import { useSetupStore } from '../../stores/setupStore.ts'
 import type { Team } from '../../types/tournament.ts'
 import { randomIndex } from '../../utils/random.ts'
+import { setMuted, sounds, useMuted } from '../../utils/sound.ts'
 import { CaptainCard } from './CaptainCard.tsx'
 import { TeamShirtCard } from './TeamShirtCard.tsx'
 
@@ -63,6 +64,7 @@ export function CaptainDrawPage({ onBack, onContinue }: CaptainDrawPageProps) {
     null,
   )
   const [confirmReset, setConfirmReset] = useState(false)
+  const muted = useMuted()
   const timers = useRef<number[]>([])
 
   useEffect(() => () => timers.current.forEach((timer) => window.clearTimeout(timer)), [])
@@ -88,6 +90,7 @@ export function CaptainDrawPage({ onBack, onContinue }: CaptainDrawPageProps) {
   const complete = !spin && waitingTeams.length === 0 && teams.length > 0
 
   function finishSpin(teamId: string, playerId: string) {
+    sounds.record()
     setSpin(null)
     setLastRevealed({ teamId, playerId })
     setChosenTeamId(null)
@@ -122,7 +125,10 @@ export function CaptainDrawPage({ onBack, onContinue }: CaptainDrawPageProps) {
       elapsed += hopDelay(hop)
       timers.current.push(
         window.setTimeout(
-          () => setSpin((current) => (current ? { ...current, highlightId } : current)),
+          () => {
+            sounds.tick()
+            setSpin((current) => (current ? { ...current, highlightId } : current))
+          },
           elapsed,
         ),
       )
@@ -271,6 +277,15 @@ export function CaptainDrawPage({ onBack, onContinue }: CaptainDrawPageProps) {
           Back to start
         </button>
         <FullscreenButton className="inline-flex items-center gap-1.5 hover:text-white" />
+        <button
+          type="button"
+          onClick={() => setMuted(!muted)}
+          title={muted ? 'Turn sound on (M)' : 'Mute (M)'}
+          aria-pressed={!muted}
+          className="hover:text-white"
+        >
+          {muted ? 'Sound off' : 'Sound on'}
+        </button>
         {auctionStarted && picks.length > 0 && (
           <span>The auction has started. Reset it before redrawing captains.</span>
         )}
