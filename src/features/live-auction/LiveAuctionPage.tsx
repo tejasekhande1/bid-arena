@@ -163,11 +163,8 @@ export function LiveAuctionPage({ onBack }: LiveAuctionPageProps) {
     )
     auction().sell()
     setSold({ playerId: current.id, teamId: highest.teamId, price: highest.amount, badges })
-    sounds.gavel()
-    // The room cheers for records and big premiums, not for every sale at base price.
-    if (badges.some((badge) => badge !== 'At base price')) {
-      window.setTimeout(() => sounds.cheer(), 350)
-    }
+    // Records and big premiums get the bigger celebration, not every sale at base price.
+    sounds.sold(badges.some((badge) => badge !== 'At base price'))
   }
 
   function markUnsold() {

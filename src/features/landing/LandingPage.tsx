@@ -6,6 +6,7 @@ import { Floodlight } from '../../components/stadium/Floodlight.tsx'
 import { StadiumGround } from '../../components/stadium/StadiumGround.tsx'
 import type { TournamentSettings } from '../../types/tournament.ts'
 import type { SetupIssue } from '../../utils/setupReadiness.ts'
+import { sounds } from '../../utils/sound.ts'
 
 interface LandingPageProps {
   settings: TournamentSettings
@@ -109,7 +110,14 @@ export function LandingPage({
 
         <button
           type="button"
-          onClick={() => (setupIssues.length > 0 ? setShowBlocked(true) : onStart())}
+          onClick={() => {
+            if (setupIssues.length > 0) {
+              setShowBlocked(true)
+              return
+            }
+            sounds.start()
+            onStart()
+          }}
           className="motion-safe:animate-rise group mt-[4vh] inline-flex items-center gap-3 rounded-full bg-gold-400 px-10 py-4 font-display text-2xl font-semibold tracking-wider text-night-950 uppercase shadow-[0_0_50px_rgb(245_194_66/0.45)] transition [animation-delay:300ms] hover:bg-gold-300 hover:shadow-[0_0_70px_rgb(245_194_66/0.6)] focus-visible:ring-4 focus-visible:ring-gold-300/50 focus-visible:outline-none active:scale-[0.98]"
         >
           <GavelIcon className="h-7 w-7 transition-transform group-hover:-rotate-12" />
