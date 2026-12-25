@@ -22,7 +22,7 @@ export function LeaderPanel({ team, amount, bidCount, newRecord, war, going }: L
     return (
       <div className="rounded-2xl border-2 border-dashed border-white/15 bg-night-950/50 px-[1.2vw] py-[1.5vh]">
         <p className="text-[1.4vh] tracking-[0.3em] text-white/50 uppercase">Opening bid</p>
-        <p className="font-display text-[min(7vw,10vh)] leading-none font-bold text-gold-300 tabular-nums">
+        <p className="font-display text-[min(10vh,20cqw)] leading-none font-bold text-gold-300 tabular-nums">
           {amount}
         </p>
         <p className="mt-[1vh] text-[1.7vh] text-white/55">
@@ -35,7 +35,8 @@ export function LeaderPanel({ team, amount, bidCount, newRecord, war, going }: L
   return (
     <div
       key={team.id}
-      className="draw-reveal relative rounded-2xl border-[3px] px-[1.2vw] py-[1.2vh]"
+      // The war ribbon hangs over the top edge; the extra top padding keeps it off the label.
+      className={`draw-reveal relative rounded-2xl border-[3px] px-[1.2vw] pb-[1.2vh] ${war ? 'pt-[2.4vh]' : 'pt-[1.2vh]'}`}
       style={{
         borderColor: team.colour,
         background: `linear-gradient(135deg, color-mix(in srgb, ${team.colour} 60%, #050b1a), #050b1a 85%)`,
@@ -45,7 +46,7 @@ export function LeaderPanel({ team, amount, bidCount, newRecord, war, going }: L
       {/* A ribbon over the top edge, so it adds no height to a tight column */}
       {war && (
         <p
-          className="war-pulse absolute -top-[1.4vh] right-[1vw] flex items-center gap-1.5 rounded-full bg-gradient-to-r from-orange-500 to-red-600 px-3 py-[0.3vh] font-display text-[1.7vh] font-bold tracking-wider whitespace-nowrap text-white uppercase"
+          className="war-pulse absolute -top-[1.4vh] right-[1vw] flex items-center gap-1.5 rounded-full bg-gradient-to-r from-orange-500 to-red-600 px-3 py-[0.3vh] font-display text-[min(1.7vh,4.5cqw)] font-bold tracking-wider whitespace-nowrap text-white uppercase"
           title={`${war.teams[0].name} and ${war.teams[1].name} trading bids`}
         >
           <span aria-hidden="true">&#128293;</span>
@@ -56,7 +57,7 @@ export function LeaderPanel({ team, amount, bidCount, newRecord, war, going }: L
         <Jersey
           colour={team.colour}
           mark=""
-          className="h-[12vh] w-auto shrink-0 drop-shadow-[0_6px_12px_rgb(0_0_0/0.6)]"
+          className="h-[min(12vh,32cqw)] w-auto shrink-0 drop-shadow-[0_6px_12px_rgb(0_0_0/0.6)]"
         />
         <div className="min-w-0">
           <p className="flex items-center gap-2 text-[1.4vh] tracking-[0.3em] text-white/75 uppercase">
@@ -69,7 +70,7 @@ export function LeaderPanel({ team, amount, bidCount, newRecord, war, going }: L
           </p>
           <p
             key={amount}
-            className="bid-bump font-display text-[min(7vw,10vh)] leading-none font-bold text-white tabular-nums"
+            className="bid-bump font-display text-[min(10vh,20cqw)] leading-none font-bold text-white tabular-nums"
           >
             <CountUp value={amount} />
           </p>
@@ -81,13 +82,13 @@ export function LeaderPanel({ team, amount, bidCount, newRecord, war, going }: L
       {going > 0 ? (
         <p
           key={going}
-          className="going-call mt-[1vh] rounded-lg border-2 border-gold-400 bg-night-950/80 px-3 py-[0.5vh] text-center font-display text-[min(2.6vw,3.8vh)] font-bold tracking-[0.15em] text-gold-300 uppercase"
+          className="going-call mt-[1vh] rounded-lg border-2 border-gold-400 bg-night-950/80 px-3 py-[0.5vh] text-center font-display text-[min(3.8vh,8cqw)] font-bold tracking-[0.15em] text-gold-300 uppercase"
         >
           {going === 1 ? 'Going once…' : 'Going twice…'}
         </p>
       ) : (
         <p
-          className="mt-[1vh] truncate rounded-lg px-3 py-[0.5vh] text-center font-display text-[min(2.4vw,3.4vh)] font-bold tracking-wider uppercase"
+          className="mt-[1vh] truncate rounded-lg px-3 py-[0.5vh] text-center font-display text-[min(3.4vh,7.5cqw)] font-bold tracking-wider uppercase"
           style={{ backgroundColor: team.colour, color: inkOn(team.colour) }}
         >
           {team.name} leads

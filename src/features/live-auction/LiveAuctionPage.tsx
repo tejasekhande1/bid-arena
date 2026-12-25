@@ -371,7 +371,9 @@ export function LiveAuctionPage({ onBack }: LiveAuctionPageProps) {
                       colour={leadingTeam?.colour}
                     />
                   </div>
-                  <div className="flex min-w-0 flex-1 flex-col">
+                  {/* A size container: the leader panel and sell button scale their text to
+                      this column, which is far narrower than the screen on a projector. */}
+                  <div className="@container flex min-w-0 flex-1 flex-col">
                     <LeaderPanel
                       team={leadingTeam}
                       amount={highest?.amount ?? basePrice}
@@ -418,7 +420,7 @@ export function LiveAuctionPage({ onBack }: LiveAuctionPageProps) {
                       type="button"
                       onClick={sell}
                       disabled={!highest}
-                      className="mt-[1.5vh] rounded-2xl bg-gold-400 py-[1.6vh] font-display text-[min(2.2vw,3.2vh)] whitespace-nowrap font-bold tracking-wider text-night-950 uppercase shadow-[0_0_40px_rgb(245_194_66/0.4)] transition enabled:hover:bg-gold-300 disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-white/30 disabled:shadow-none"
+                      className="mt-[1.5vh] truncate rounded-2xl bg-gold-400 px-3 py-[1.6vh] font-display text-[min(3.2vh,7cqw)] font-bold tracking-wider text-night-950 uppercase shadow-[0_0_40px_rgb(245_194_66/0.4)] transition enabled:hover:bg-gold-300 disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-white/30 disabled:shadow-none"
                     >
                       {leadingTeam ? `Sold to ${leadingTeam.name}` : 'Sold'}
                     </button>
